@@ -1,0 +1,60 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AddToCart } from "@/components/AddToCart";
+import { categoryLabel } from "@/lib/categories";
+import { getProductBySlug } from "@/lib/db";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const product = getProductBySlug(slug);
+  return { title: product?.name ?? "Shop" };
+}
+
+function Description({ text }: { text: string }) {
+  const [lead, ...points] = text.split(" • ").map((part) => part.trim()).filter(Boolean);
+  return (
+    <div className="mt-8 border-t border-white/10 pt-6">
+      <h2 className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/45">Details</h2>
+      {lead ? <p className="mt-3 text-sm leading-relaxed text-white/80">{lead}</p> : null}
+      {points.length > 0 ? (
+        <ul className="mt-3 space-y-1.5 text-sm text-white/75">
+          {points.map((point) => (
+            <li key={point} className="flex gap-2">
+              <span className="text-accent" aria-hidden="true">▸</span>
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const product = getProductBySlug(slug);
+  if (!product) notFound();
+
+  return (
+    <div className="md:mx-auto md:grid md:max-w-6xl md:grid-cols-2 md:gap-10 md:px-5 md:py-8">
+      <div className="flex h-[30vh] min-h-[210px] items-center justify-center bg-[#101010] md:h-auto md:min-h-[70vh] md:border md:border-white/10">
+        <img src={product.image} alt={product.name} className="h-full w-full object-contain" />
+      </div>
+      <div className="px-5 pb-8 pt-5 md:px-0 md:py-0">
+        <Link href={`/shop?category=${product.category}`} className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/50">
+          {categoryLabel(product.category)}
+        </Link>
+        <h1 className="mt-2 text-3xl font-extrabold leading-tight">{product.name}</h1>
+        <AddToCart variants={product.variants} />
+        <Description text={product.description} />
+        <p className="mt-6 text-xs leading-relaxed text-white/45">
+          Photo and price from the public OTI shop.{" "}
+          <a href={product.sourceUrl} className="underline" target="_blank" rel="noreferrer">
+            View on overtakeindustries.store
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+}

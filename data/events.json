@@ -1,0 +1,38 @@
+[
+  {
+    "slug": "sample-victorville-night-meet",
+    "title": "Sample event: Victorville Night Meet",
+    "summary": "Sample listing so you can try an RSVP. Not a real Overtake Industries event.",
+    "description": "This is sample content, not a scheduled Overtake Industries event. It exists so shoppers can save interest and see it on their account. Picture a nighttime parking-lot meet: headlights on, music low, people walking the row. When real dates are ready, replace this card with the true flyer, time, and location.",
+    "startsAt": "2027-01-10T03:00:00.000Z",
+    "endsAt": "2027-01-10T07:00:00.000Z",
+    "locationName": "Sample lot, Victorville",
+    "locationDetail": "Placeholder address \u2014 not a real venue. High Desert, Victorville, CA",
+    "flyer": "/events/sample-victorville-night-meet.jpg",
+    "isSample": true
+  },
+  {
+    "slug": "sample-high-desert-cars-and-coffee",
+    "title": "Sample event: High Desert Cars & Coffee",
+    "summary": "Sample morning meetup. Not on the real OTI calendar.",
+    "description": "This is sample content, not a scheduled Overtake Industries event. Use it to preview how a daytime cars-and-coffee listing looks, including the flyer and the RSVP buttons. Swap in the real flyer when the first official meetup is set.",
+    "startsAt": "2027-01-24T16:00:00.000Z",
+    "endsAt": "2027-01-24T19:00:00.000Z",
+    "locationName": "Sample cafe row, Victorville",
+    "locationDetail": "Placeholder address \u2014 not a real venue. Victorville, CA",
+    "flyer": "/events/sample-high-desert-cars-and-coffee.jpg",
+    "isSample": true
+  },
+  {
+    "slug": "sample-oti-night-session",
+    "title": "Sample event: OTI Night Session",
+    "summary": "Sample entertainment night. Not a real show.",
+    "description": "This is sample content, not a scheduled Overtake Industries event. It stands in for a nightlife or entertainment listing \u2014 a night session built around cars, music, and the brand. Replace the copy, flyer, and time before promoting it.",
+    "startsAt": "2027-02-14T05:00:00.000Z",
+    "endsAt": "2027-02-14T08:00:00.000Z",
+    "locationName": "Sample night venue, Victorville",
+    "locationDetail": "Placeholder address \u2014 not a real venue. Victorville, CA",
+    "flyer": "/events/sample-oti-night-session.jpg",
+    "isSample": true
+  }
+]

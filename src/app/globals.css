@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --header-h: 58px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100dvh;
+  background: #090909;
+  color: #f5f5f5;
+}
+
+::selection {
+  background: #ff4d1a;
+  color: #090909;
+}
+
+:focus-visible {
+  outline: 2px solid #ff4d1a;
+  outline-offset: 2px;
+}
+
+.safe-bottom {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .safe-bottom {
+    padding-bottom: 0;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 48px;
+  padding: 0 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+}
+
+.btn-primary {
+  background: #ff4d1a;
+  color: #090909;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #ff6a40;
+}
+
+.btn-ghost {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: #fff;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.field {
+  width: 100%;
+  min-height: 48px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 0 0.85rem;
+  color: #fff;
+}
+
+.field:focus {
+  border-color: #ff4d1a;
+  outline: none;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pill[aria-pressed="true"],
+.pill-on {
+  background: #ff4d1a;
+  border-color: #ff4d1a;
+  color: #090909;
+}
+
+.sample-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #ff4d1a;
+  color: #090909;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .group-hover\:scale-\[1\.03\],
+  img {
+    transition: none !important;
+  }
+}
