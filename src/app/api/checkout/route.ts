@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   try {
     const origin = new URL(request.url).origin;
-    const order = placeOrder(user.id, parsed.contact, describePayment());
+    const order = await placeOrder(user.id, parsed.contact, describePayment());
     const external = await startExternalPayment({
       orderPublicId: order.publicId,
       amountCents: order.subtotalCents,

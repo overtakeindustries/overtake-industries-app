@@ -12,7 +12,9 @@ npm start
 
 Open http://localhost:3000.
 
-`npm start` listens on `0.0.0.0` and uses the `PORT` environment variable when a host such as Render sets it. On a fresh start the app creates `data/oti.db` and seeds the shop products and sample events automatically.
+`npm start` listens on `0.0.0.0` and uses the `PORT` environment variable when a host such as Render sets it. On a fresh start the app creates the database tables and seeds the 23 shop products and 3 sample events if those tables are empty.
+
+If `DATABASE_URL` is set, the app uses Postgres. If it is not set, the app keeps using SQLite at `data/oti.db`.
 
 ## Render
 
@@ -23,17 +25,24 @@ Use a Node web service with:
 - Node version: `22.24.0` (`NODE_VERSION` or the repo `.node-version` file)
 - Environment: `COOKIE_SECURE=1`
 
-The free Render disk is temporary. Accounts, bags, RSVPs, and order requests reset when the service restarts. Products and sample events seed again automatically.
+Optional, after you are ready to keep accounts and events across restarts:
+
+- `DATABASE_URL` — Supabase or other Postgres connection string. Use the direct connection or the session pooler. The app creates tables and seeds products/events on first request.
+- `ADMIN_EMAILS` — comma-separated admin emails. Defaults to `overtakeindustry@gmail.com`.
+
+The free Render disk is temporary. Until `DATABASE_URL` is set, accounts, bags, RSVPs, and order requests reset when the service restarts. Products and sample events seed again automatically.
+
+Admin events: log in with the admin email, open Account, then tap Admin. `/admin` can create, edit, and delete events and shows Going / Interested counts.
 
 Create a shopper account to save a bag, RSVPs, and order requests. The bag is saved on the phone before login, then moves onto the account.
 
-To wipe orders, accounts, and start over:
+To wipe the local SQLite file, orders, accounts, and start over:
 
 ```bash
 npm run db:reset
 ```
 
-Restart the app after that. Products and sample events load again automatically.
+Restart the app after that. Products and sample events load again automatically. Postgres data is not touched by `db:reset`.
 
 ## What’s real, and what is a sample
 
@@ -63,4 +72,4 @@ Leave the secrets blank and checkout still completes as an order request. Copy `
 
 ## Stack
 
-Next.js (App Router), React, Tailwind CSS, and SQLite through `better-sqlite3`. The database file is `data/oti.db` and is created on first launch. Accounts use email and a password hash. Sessions live in the database, not in a third-party login service.
+Next.js (App Router), React, Tailwind CSS, SQLite through `better-sqlite3`, and Postgres through `pg` when `DATABASE_URL` is set. Accounts use email and a password hash. Sessions live in the database, not in a third-party login service.

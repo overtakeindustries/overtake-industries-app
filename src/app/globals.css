@@ -121,7 +121,8 @@ body {
   color: #090909;
 }
 
-.sample-badge {
+.sample-badge,
+.featured-badge {
   display: inline-flex;
   align-items: center;
   background: #ff4d1a;
@@ -131,6 +132,16 @@ body {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.featured-badge {
+  background: transparent;
+  color: #ff4d1a;
+  border: 1px solid #ff4d1a;
+}
+
+textarea.field {
+  min-height: 7rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

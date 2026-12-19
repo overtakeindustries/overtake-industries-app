@@ -3,12 +3,23 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import Database from "better-sqlite3";
 import { variantLabel } from "./format";
+import {
+  asNumber,
+  getSql,
+  isUniqueViolation,
+  pingStore,
+  usingPostgres,
+  withTransaction,
+  type SqlClient,
+  type SqlParam,
+} from "./sql";
 import type {
+  AdminEvent,
   CartLine,
   CartSnapshot,
   ContactInput,
+  EventInput,
   EventItem,
   OrderDetail,
   OrderItem,
@@ -24,6 +35,7 @@ import type {
 } from "./types";
 
 const RETIRED_DEMO_EMAIL = "shopper@overtake.test";
+const DEFAULT_FLYER = "/brand/hero.jpg";
 
 export class StoreError extends Error {
   status: number;
@@ -34,58 +46,23 @@ export class StoreError extends Error {
   }
 }
 
-type Bind = string | number | bigint | null;
 type AuthUser = PublicUser & { password_hash: string };
 
-const globalDb = globalThis as unknown as { __otiDb?: Database.Database };
+const globalReady = globalThis as unknown as { __otiReady?: Promise<void> };
 
 function now() {
   return new Date().toISOString();
 }
 
-function all<T>(db: Database.Database, sql: string, params: Bind[] = []) {
-  return db.prepare(sql).all(...params) as T[];
+function num(value: unknown, fallback = 0) {
+  return asNumber(value, fallback);
 }
 
-function one<T>(db: Database.Database, sql: string, params: Bind[] = []) {
-  return db.prepare(sql).get(...params) as T | undefined;
+function flag(value: unknown) {
+  return num(value) === 1;
 }
 
-function isConstraint(error: unknown) {
-  return typeof error === "object" && error !== null && "code" in error && String((error as { code: string }).code).includes("SQLITE_CONSTRAINT");
-}
-
-function dataDir() {
-  const preferred = process.env.OTI_DATA_DIR || path.join(process.cwd(), "data");
-  try {
-    fs.mkdirSync(preferred, { recursive: true });
-    fs.accessSync(preferred, fs.constants.W_OK);
-    return preferred;
-  } catch {
-    const fallback = path.join("/tmp", "oti-data");
-    fs.mkdirSync(fallback, { recursive: true });
-    return fallback;
-  }
-}
-
-export function getDb() {
-  if (globalDb.__otiDb) return globalDb.__otiDb;
-  const dir = dataDir();
-  const db = new Database(path.join(dir, "oti.db"));
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.pragma("busy_timeout = 3000");
-  migrate(db);
-  seedIfEmpty(db);
-  refreshSampleEvents(db);
-  retireDemoShopper(db);
-  db.prepare(`UPDATE products SET source_url = REPLACE(source_url, '™', '%E2%84%A2') WHERE instr(source_url, '™') > 0`).run();
-  globalDb.__otiDb = db;
-  return db;
-}
-
-function migrate(db: Database.Database) {
-  db.exec(`
+const SQLITE_SCHEMA = `
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY,
       name TEXT NOT NULL,
@@ -142,7 +119,8 @@ function migrate(db: Database.Database) {
       location_name TEXT NOT NULL,
       location_detail TEXT NOT NULL,
       flyer TEXT NOT NULL,
-      is_sample INTEGER NOT NULL DEFAULT 1
+      is_sample INTEGER NOT NULL DEFAULT 1,
+      featured INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS rsvps (
       id INTEGER PRIMARY KEY,
@@ -184,8 +162,111 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON cart_items(cart_id);
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
     CREATE INDEX IF NOT EXISTS idx_rsvps_user ON rsvps(user_id);
-  `);
-}
+    CREATE INDEX IF NOT EXISTS idx_rsvps_event ON rsvps(event_id);
+`;
+
+const POSTGRES_SCHEMA = `
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS products (
+      id SERIAL PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      category TEXT NOT NULL,
+      image TEXT NOT NULL,
+      featured INTEGER NOT NULL DEFAULT 0,
+      source_url TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS variants (
+      id SERIAL PRIMARY KEY,
+      product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      sku TEXT NOT NULL UNIQUE,
+      color TEXT,
+      size TEXT,
+      size_name TEXT,
+      price_cents INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS carts (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      guest_token TEXT UNIQUE,
+      updated_at TEXT NOT NULL,
+      CHECK (user_id IS NOT NULL OR guest_token IS NOT NULL)
+    );
+    CREATE TABLE IF NOT EXISTS cart_items (
+      id SERIAL PRIMARY KEY,
+      cart_id INTEGER NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
+      variant_id INTEGER NOT NULL REFERENCES variants(id),
+      qty INTEGER NOT NULL CHECK (qty >= 1 AND qty <= 10),
+      UNIQUE (cart_id, variant_id)
+    );
+    CREATE TABLE IF NOT EXISTS events (
+      id SERIAL PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      description TEXT NOT NULL,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT,
+      location_name TEXT NOT NULL,
+      location_detail TEXT NOT NULL,
+      flyer TEXT NOT NULL,
+      is_sample INTEGER NOT NULL DEFAULT 1,
+      featured INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS rsvps (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK (status IN ('going', 'interested')),
+      created_at TEXT NOT NULL,
+      UNIQUE (user_id, event_id)
+    );
+    CREATE TABLE IF NOT EXISTS orders (
+      id SERIAL PRIMARY KEY,
+      public_id TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      status TEXT NOT NULL,
+      payment_provider TEXT NOT NULL,
+      payment_status TEXT NOT NULL,
+      payment_note TEXT NOT NULL,
+      subtotal_cents INTEGER NOT NULL,
+      contact_name TEXT NOT NULL,
+      contact_email TEXT NOT NULL,
+      contact_phone TEXT,
+      ship_line1 TEXT NOT NULL,
+      ship_city TEXT NOT NULL,
+      ship_state TEXT NOT NULL,
+      ship_zip TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS order_items (
+      id SERIAL PRIMARY KEY,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      variant_id INTEGER,
+      product_name TEXT NOT NULL,
+      variant_label TEXT NOT NULL,
+      image TEXT,
+      unit_price_cents INTEGER NOT NULL,
+      qty INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_variants_product ON variants(product_id);
+    CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON cart_items(cart_id);
+    CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+    CREATE INDEX IF NOT EXISTS idx_rsvps_user ON rsvps(user_id);
+    CREATE INDEX IF NOT EXISTS idx_rsvps_event ON rsvps(event_id);
+`;
 
 type CatalogVariant = {
   sku: string;
@@ -219,121 +300,140 @@ type CatalogEvent = {
   isSample: boolean;
 };
 
-function seedIfEmpty(db: Database.Database) {
-  const count = one<{ n: number }>(db, "SELECT COUNT(*) AS n FROM products");
-  if (count && count.n > 0) return;
+async function migrate(sql: SqlClient) {
+  if (usingPostgres()) {
+    await sql.exec(POSTGRES_SCHEMA);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS featured INTEGER NOT NULL DEFAULT 0`);
+    return;
+  }
+  await sql.exec(SQLITE_SCHEMA);
+  const columns = await sql.all<{ name: string }>(`PRAGMA table_info(events)`);
+  if (!columns.some((column) => column.name === "featured")) {
+    await sql.exec(`ALTER TABLE events ADD COLUMN featured INTEGER NOT NULL DEFAULT 0`);
+  }
+}
+
+async function seedProductsIfEmpty(sql: SqlClient) {
+  const count = await sql.one<{ n: number | string }>(`SELECT COUNT(*) AS n FROM products`);
+  if (num(count?.n) > 0) return;
   const catalog = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "catalog.json"), "utf8")) as CatalogProduct[];
-  const events = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "events.json"), "utf8")) as CatalogEvent[];
-  const insertProduct = db.prepare(
-    `INSERT INTO products (slug, name, description, category, image, featured, source_url) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  );
-  const insertVariant = db.prepare(
-    `INSERT INTO variants (product_id, sku, color, size, size_name, price_cents) VALUES (?, ?, ?, ?, ?, ?)`,
-  );
-  const insertEvent = db.prepare(
-    `INSERT INTO events (slug, title, summary, description, starts_at, ends_at, location_name, location_detail, flyer, is_sample)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
   const usedSkus = new Set<string>();
-  const seed = db.transaction(() => {
+  await withTransaction(async (tx) => {
     for (const product of catalog) {
-      const info = insertProduct.run(
-        product.slug,
-        product.name,
-        product.description,
-        product.category,
-        product.image,
-        product.featured ? 1 : 0,
-        product.sourceUrl,
+      const productId = await tx.insert(
+        `INSERT INTO products (slug, name, description, category, image, featured, source_url) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [product.slug, product.name, product.description, product.category, product.image, product.featured ? 1 : 0, product.sourceUrl],
       );
-      const productId = Number(info.lastInsertRowid);
-      product.variants.forEach((variant, index) => {
+      for (const [index, variant] of product.variants.entries()) {
         let sku = variant.sku || `${product.slug}-${index + 1}`;
         while (usedSkus.has(sku)) sku = `${sku}-${index + 1}`;
         usedSkus.add(sku);
-        insertVariant.run(productId, sku, variant.color, variant.size, variant.sizeName, variant.priceCents);
-      });
-    }
-    for (const event of events) {
-      insertEvent.run(
-        event.slug,
-        event.title,
-        event.summary,
-        event.description,
-        event.startsAt,
-        event.endsAt,
-        event.locationName,
-        event.locationDetail,
-        event.flyer,
-        event.isSample ? 1 : 0,
-      );
+        await tx.run(`INSERT INTO variants (product_id, sku, color, size, size_name, price_cents) VALUES (?, ?, ?, ?, ?, ?)`, [
+          productId,
+          sku,
+          variant.color,
+          variant.size,
+          variant.sizeName,
+          variant.priceCents,
+        ]);
+      }
     }
   });
-  seed();
 }
 
-function refreshSampleEvents(db: Database.Database) {
+async function seedEventsIfEmpty(sql: SqlClient) {
+  const count = await sql.one<{ n: number | string }>(`SELECT COUNT(*) AS n FROM events`);
+  if (num(count?.n) > 0) return;
   const events = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "events.json"), "utf8")) as CatalogEvent[];
-  const update = db.prepare(
-    `UPDATE events
-     SET title = ?, summary = ?, description = ?, starts_at = ?, ends_at = ?, location_name = ?, location_detail = ?, flyer = ?, is_sample = ?
-     WHERE slug = ?`,
-  );
-  const sync = db.transaction(() => {
+  await withTransaction(async (tx) => {
     for (const event of events) {
-      update.run(
-        event.title,
-        event.summary,
-        event.description,
-        event.startsAt,
-        event.endsAt,
-        event.locationName,
-        event.locationDetail,
-        event.flyer,
-        event.isSample ? 1 : 0,
-        event.slug,
+      await tx.run(
+        `INSERT INTO events (slug, title, summary, description, starts_at, ends_at, location_name, location_detail, flyer, is_sample, featured)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          event.slug,
+          event.title,
+          event.summary,
+          event.description,
+          event.startsAt,
+          event.endsAt,
+          event.locationName,
+          event.locationDetail,
+          event.flyer,
+          event.isSample ? 1 : 0,
+          0,
+        ],
       );
     }
   });
-  sync();
 }
 
-function retireDemoShopper(db: Database.Database) {
-  const user = one<{ id: number }>(db, `SELECT id FROM users WHERE email = ?`, [RETIRED_DEMO_EMAIL]);
+async function retireDemoShopper(sql: SqlClient) {
+  const user = await sql.one<{ id: number }>(`SELECT id FROM users WHERE email = ?`, [RETIRED_DEMO_EMAIL]);
   if (!user) return;
-  const wipe = db.transaction(() => {
-    db.prepare(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)`).run(user.id);
-    db.prepare(`DELETE FROM orders WHERE user_id = ?`).run(user.id);
-    db.prepare(`DELETE FROM rsvps WHERE user_id = ?`).run(user.id);
-    db.prepare(`DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)`).run(user.id);
-    db.prepare(`DELETE FROM carts WHERE user_id = ?`).run(user.id);
-    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(user.id);
-    db.prepare(`DELETE FROM users WHERE id = ?`).run(user.id);
+  const userId = num(user.id);
+  await withTransaction(async (tx) => {
+    await tx.run(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)`, [userId]);
+    await tx.run(`DELETE FROM orders WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM rsvps WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)`, [userId]);
+    await tx.run(`DELETE FROM carts WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM sessions WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM users WHERE id = ?`, [userId]);
   });
-  wipe();
+}
+
+async function initStore() {
+  const sql = getSql();
+  await migrate(sql);
+  await seedProductsIfEmpty(sql);
+  await seedEventsIfEmpty(sql);
+  await retireDemoShopper(sql);
+  await sql.run(`UPDATE products SET source_url = REPLACE(source_url, '™', '%E2%84%A2') WHERE source_url LIKE ?`, ["%™%"]);
+}
+
+export async function ensureStore() {
+  if (!globalReady.__otiReady) {
+    globalReady.__otiReady = initStore().catch((error) => {
+      globalReady.__otiReady = undefined;
+      throw error;
+    });
+  }
+  await globalReady.__otiReady;
+}
+
+export async function getDb() {
+  await ensureStore();
+  return getSql();
+}
+
+export async function storeHealth() {
+  await ensureStore();
+  await pingStore();
+  return { ok: true, engine: usingPostgres() ? "postgres" : "sqlite" };
 }
 
 type ProductRow = {
-  id: number;
+  id: number | string;
   slug: string;
   name: string;
   category: string;
   image: string;
-  featured: number;
-  min_price: number;
-  max_price: number;
+  featured: number | string;
+  min_price: number | string;
+  max_price: number | string;
 };
 
 type VariantRow = {
-  id: number;
+  id: number | string;
   color: string | null;
   size: string | null;
   size_name: string | null;
-  price_cents: number;
+  price_cents: number | string;
 };
 
 type EventRow = {
-  id: number;
+  id: number | string;
   slug: string;
   title: string;
   summary: string;
@@ -343,12 +443,13 @@ type EventRow = {
   location_name: string;
   location_detail: string;
   flyer: string;
-  is_sample: number;
+  is_sample: number | string;
+  featured: number | string;
 };
 
 function mapEvent(row: EventRow): EventItem {
   return {
-    id: row.id,
+    id: num(row.id),
     slug: row.slug,
     title: row.title,
     summary: row.summary,
@@ -358,7 +459,8 @@ function mapEvent(row: EventRow): EventItem {
     locationName: row.location_name,
     locationDetail: row.location_detail,
     flyer: row.flyer,
-    isSample: row.is_sample === 1,
+    isSample: flag(row.is_sample),
+    featured: flag(row.featured),
   };
 }
 
@@ -373,10 +475,10 @@ const CART_SQL = `
 `;
 
 type CartRow = {
-  item_id: number;
-  qty: number;
-  variant_id: number;
-  price_cents: number;
+  item_id: number | string;
+  qty: number | string;
+  variant_id: number | string;
+  price_cents: number | string;
   color: string | null;
   size: string | null;
   name: string;
@@ -386,10 +488,10 @@ type CartRow = {
 
 function mapLine(row: CartRow): CartLine {
   return {
-    itemId: row.item_id,
-    variantId: row.variant_id,
-    qty: row.qty,
-    priceCents: row.price_cents,
+    itemId: num(row.item_id),
+    variantId: num(row.variant_id),
+    qty: num(row.qty),
+    priceCents: num(row.price_cents),
     color: row.color,
     size: row.size,
     name: row.name,
@@ -402,10 +504,9 @@ function emptyCart(): CartSnapshot {
   return { items: [], subtotalCents: 0, count: 0 };
 }
 
-export function listProducts(): ProductSummary[] {
-  const db = getDb();
-  const rows = all<ProductRow>(
-    db,
+export async function listProducts(): Promise<ProductSummary[]> {
+  const sql = await getDb();
+  const rows = await sql.all<ProductRow>(
     `SELECT p.id, p.slug, p.name, p.category, p.image, p.featured,
             MIN(v.price_cents) AS min_price, MAX(v.price_cents) AS max_price
      FROM products p
@@ -414,44 +515,42 @@ export function listProducts(): ProductSummary[] {
      ORDER BY p.id`,
   );
   return rows.map((row) => ({
-    id: row.id,
+    id: num(row.id),
     slug: row.slug,
     name: row.name,
     category: row.category,
     image: row.image,
-    featured: row.featured === 1,
-    minPriceCents: row.min_price,
-    maxPriceCents: row.max_price,
+    featured: flag(row.featured),
+    minPriceCents: num(row.min_price),
+    maxPriceCents: num(row.max_price),
   }));
 }
 
-export function getProductBySlug(slug: string): ProductDetail | null {
-  const db = getDb();
-  const product = one<{
-    id: number;
+export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+  const sql = await getDb();
+  const product = await sql.one<{
+    id: number | string;
     slug: string;
     name: string;
     description: string;
     category: string;
     image: string;
     source_url: string;
-  }>(db, `SELECT id, slug, name, description, category, image, source_url FROM products WHERE slug = ?`, [slug]);
+  }>(`SELECT id, slug, name, description, category, image, source_url FROM products WHERE slug = ?`, [slug]);
   if (!product) return null;
-  const variants = all<VariantRow>(
-    db,
-    `SELECT id, color, size, size_name, price_cents FROM variants WHERE product_id = ? ORDER BY id`,
-    [product.id],
+  const variants = (
+    await sql.all<VariantRow>(`SELECT id, color, size, size_name, price_cents FROM variants WHERE product_id = ? ORDER BY id`, [num(product.id)])
   ).map(
     (variant): ProductVariant => ({
-      id: variant.id,
+      id: num(variant.id),
       color: variant.color,
       size: variant.size,
       sizeName: variant.size_name,
-      priceCents: variant.price_cents,
+      priceCents: num(variant.price_cents),
     }),
   );
   return {
-    id: product.id,
+    id: num(product.id),
     slug: product.slug,
     name: product.name,
     description: product.description,
@@ -462,53 +561,67 @@ export function getProductBySlug(slug: string): ProductDetail | null {
   };
 }
 
-export function listEvents(): EventItem[] {
-  const db = getDb();
-  return all<EventRow>(db, `SELECT * FROM events ORDER BY starts_at ASC`).map(mapEvent);
+export async function listEvents(): Promise<EventItem[]> {
+  const sql = await getDb();
+  return (await sql.all<EventRow>(`SELECT * FROM events ORDER BY is_sample ASC, featured DESC, starts_at ASC`)).map(mapEvent);
 }
 
-export function getEventBySlug(slug: string): EventItem | null {
-  const db = getDb();
-  const row = one<EventRow>(db, `SELECT * FROM events WHERE slug = ?`, [slug]);
+export async function getEventBySlug(slug: string): Promise<EventItem | null> {
+  const sql = await getDb();
+  const row = await sql.one<EventRow>(`SELECT * FROM events WHERE slug = ?`, [slug]);
   return row ? mapEvent(row) : null;
 }
 
-export function getNextEvent(): EventItem | null {
-  const db = getDb();
-  const upcoming = one<EventRow>(db, `SELECT * FROM events WHERE starts_at > ? ORDER BY starts_at ASC LIMIT 1`, [now()]);
+export async function getNextEvent(): Promise<EventItem | null> {
+  const sql = await getDb();
+  const stamp = now();
+  const upcomingReal = await sql.one<EventRow>(
+    `SELECT * FROM events WHERE starts_at > ? AND is_sample = 0 ORDER BY featured DESC, starts_at ASC LIMIT 1`,
+    [stamp],
+  );
+  if (upcomingReal) return mapEvent(upcomingReal);
+  const upcoming = await sql.one<EventRow>(`SELECT * FROM events WHERE starts_at > ? ORDER BY featured DESC, starts_at ASC LIMIT 1`, [stamp]);
   if (upcoming) return mapEvent(upcoming);
-  const latest = one<EventRow>(db, `SELECT * FROM events ORDER BY starts_at DESC LIMIT 1`);
+  const latestReal = await sql.one<EventRow>(`SELECT * FROM events WHERE is_sample = 0 ORDER BY starts_at DESC LIMIT 1`);
+  if (latestReal) return mapEvent(latestReal);
+  const latest = await sql.one<EventRow>(`SELECT * FROM events ORDER BY starts_at DESC LIMIT 1`);
   return latest ? mapEvent(latest) : null;
 }
 
-export function findAuthUser(email: string): AuthUser | null {
-  const db = getDb();
-  return one<AuthUser>(db, `SELECT id, name, email, password_hash FROM users WHERE email = ?`, [email]) ?? null;
+export async function findAuthUser(email: string): Promise<AuthUser | null> {
+  const sql = await getDb();
+  const row = await sql.one<AuthUser & { id: number | string }>(`SELECT id, name, email, password_hash FROM users WHERE email = ?`, [email]);
+  if (!row) return null;
+  return { id: num(row.id), name: row.name, email: row.email, password_hash: row.password_hash };
 }
 
-export function insertUser(name: string, email: string, passwordHash: string): PublicUser {
-  const db = getDb();
+export async function insertUser(name: string, email: string, passwordHash: string): Promise<PublicUser> {
+  const sql = await getDb();
   try {
-    const info = db.prepare(`INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)`).run(name, email, passwordHash, now());
-    return { id: Number(info.lastInsertRowid), name, email };
+    const id = await sql.insert(`INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)`, [
+      name,
+      email,
+      passwordHash,
+      now(),
+    ]);
+    return { id, name, email };
   } catch (error) {
-    if (isConstraint(error)) throw new StoreError(409, "An account with that email already exists. Log in instead.");
+    if (isUniqueViolation(error)) throw new StoreError(409, "An account with that email already exists. Log in instead.");
     throw error;
   }
 }
 
-export function createSession(userId: number) {
-  const db = getDb();
+export async function createSession(userId: number) {
+  const sql = await getDb();
   const token = crypto.randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + 30 * 86400000).toISOString();
-  db.prepare(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)`).run(token, userId, expires);
+  await sql.run(`INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)`, [token, userId, expires]);
   return token;
 }
 
-export function getUserBySession(token: string): PublicUser | null {
-  const db = getDb();
-  const row = one<PublicUser & { expires_at: string }>(
-    db,
+export async function getUserBySession(token: string): Promise<PublicUser | null> {
+  const sql = await getDb();
+  const row = await sql.one<PublicUser & { expires_at: string; id: number | string }>(
     `SELECT u.id, u.name, u.email, s.expires_at
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`,
@@ -516,133 +629,139 @@ export function getUserBySession(token: string): PublicUser | null {
   );
   if (!row) return null;
   if (row.expires_at < now()) {
-    db.prepare(`DELETE FROM sessions WHERE token = ?`).run(token);
+    await sql.run(`DELETE FROM sessions WHERE token = ?`, [token]);
     return null;
   }
-  return { id: row.id, name: row.name, email: row.email };
+  return { id: num(row.id), name: row.name, email: row.email };
 }
 
-export function deleteSession(token: string) {
-  getDb().prepare(`DELETE FROM sessions WHERE token = ?`).run(token);
+export async function deleteSession(token: string) {
+  const sql = await getDb();
+  await sql.run(`DELETE FROM sessions WHERE token = ?`, [token]);
 }
 
-function findCartId(db: Database.Database, owner: Owner) {
-  if (owner.userId) return one<{ id: number }>(db, `SELECT id FROM carts WHERE user_id = ?`, [owner.userId])?.id ?? null;
-  if (owner.guestToken) return one<{ id: number }>(db, `SELECT id FROM carts WHERE guest_token = ?`, [owner.guestToken])?.id ?? null;
+async function findCartId(sql: SqlClient, owner: Owner) {
+  if (owner.userId) return num((await sql.one<{ id: number | string }>(`SELECT id FROM carts WHERE user_id = ?`, [owner.userId]))?.id, 0) || null;
+  if (owner.guestToken) {
+    return num((await sql.one<{ id: number | string }>(`SELECT id FROM carts WHERE guest_token = ?`, [owner.guestToken]))?.id, 0) || null;
+  }
   return null;
 }
 
-function snapshot(db: Database.Database, cartId: number | null): CartSnapshot {
+async function snapshot(sql: SqlClient, cartId: number | null): Promise<CartSnapshot> {
   if (!cartId) return emptyCart();
-  const items = all<CartRow>(db, CART_SQL, [cartId]).map(mapLine);
+  const items = (await sql.all<CartRow>(CART_SQL, [cartId])).map(mapLine);
   const subtotalCents = items.reduce((sum, item) => sum + item.priceCents * item.qty, 0);
   const count = items.reduce((sum, item) => sum + item.qty, 0);
   return { items, subtotalCents, count };
 }
 
-export function readCart(owner: Owner): CartSnapshot {
-  const db = getDb();
-  return snapshot(db, findCartId(db, owner));
+export async function readCart(owner: Owner): Promise<CartSnapshot> {
+  const sql = await getDb();
+  return snapshot(sql, await findCartId(sql, owner));
 }
 
-function ensureCart(db: Database.Database, owner: Owner) {
-  const existing = findCartId(db, owner);
+async function ensureCart(sql: SqlClient, owner: Owner) {
+  const existing = await findCartId(sql, owner);
   if (existing) return existing;
   if (!owner.userId && !owner.guestToken) throw new StoreError(400, "Refresh the page and try the bag again.");
-  const info = db
-    .prepare(`INSERT INTO carts (user_id, guest_token, updated_at) VALUES (?, ?, ?)`)
-    .run(owner.userId, owner.userId ? null : owner.guestToken, now());
-  return Number(info.lastInsertRowid);
+  return sql.insert(`INSERT INTO carts (user_id, guest_token, updated_at) VALUES (?, ?, ?)`, [
+    owner.userId,
+    owner.userId ? null : owner.guestToken,
+    now(),
+  ]);
 }
 
-export function addToCart(owner: Owner, variantId: number, qty: number) {
-  const db = getDb();
-  const variant = one<{ id: number }>(db, `SELECT id FROM variants WHERE id = ?`, [variantId]);
+export async function addToCart(owner: Owner, variantId: number, qty: number) {
+  const sql = await getDb();
+  const variant = await sql.one<{ id: number }>(`SELECT id FROM variants WHERE id = ?`, [variantId]);
   if (!variant) throw new StoreError(404, "That style is no longer in the shop.");
-  const cartId = ensureCart(db, owner);
-  const existing = one<{ id: number; qty: number }>(db, `SELECT id, qty FROM cart_items WHERE cart_id = ? AND variant_id = ?`, [cartId, variantId]);
+  const cartId = await ensureCart(sql, owner);
+  const existing = await sql.one<{ id: number | string; qty: number | string }>(
+    `SELECT id, qty FROM cart_items WHERE cart_id = ? AND variant_id = ?`,
+    [cartId, variantId],
+  );
   let notice: string | undefined;
   if (existing) {
-    const next = existing.qty + qty;
+    const next = num(existing.qty) + qty;
     const capped = Math.min(10, next);
     if (next > 10) notice = "You can hold 10 of each style in the bag.";
-    db.prepare(`UPDATE cart_items SET qty = ? WHERE id = ?`).run(capped, existing.id);
+    await sql.run(`UPDATE cart_items SET qty = ? WHERE id = ?`, [capped, num(existing.id)]);
   } else {
     const capped = Math.min(10, qty);
     if (qty > 10) notice = "You can hold 10 of each style in the bag.";
-    db.prepare(`INSERT INTO cart_items (cart_id, variant_id, qty) VALUES (?, ?, ?)`).run(cartId, variantId, capped);
+    await sql.run(`INSERT INTO cart_items (cart_id, variant_id, qty) VALUES (?, ?, ?)`, [cartId, variantId, capped]);
   }
-  db.prepare(`UPDATE carts SET updated_at = ? WHERE id = ?`).run(now(), cartId);
-  return { cart: snapshot(db, cartId), notice };
+  await sql.run(`UPDATE carts SET updated_at = ? WHERE id = ?`, [now(), cartId]);
+  return { cart: await snapshot(sql, cartId), notice };
 }
 
-export function updateCartItem(owner: Owner, itemId: number, qty: number) {
-  const db = getDb();
-  const item = ownedItem(db, owner, itemId);
-  if (!item) throw new StoreError(404, "That item isn't in your bag.");
-  db.prepare(`UPDATE cart_items SET qty = ? WHERE id = ?`).run(qty, itemId);
-  db.prepare(`UPDATE carts SET updated_at = ? WHERE id = ?`).run(now(), item.cart_id);
-  return snapshot(db, item.cart_id);
-}
-
-export function removeCartItem(owner: Owner, itemId: number) {
-  const db = getDb();
-  const item = ownedItem(db, owner, itemId);
-  if (!item) throw new StoreError(404, "That item isn't in your bag.");
-  db.prepare(`DELETE FROM cart_items WHERE id = ?`).run(itemId);
-  db.prepare(`UPDATE carts SET updated_at = ? WHERE id = ?`).run(now(), item.cart_id);
-  return snapshot(db, item.cart_id);
-}
-
-function ownedItem(db: Database.Database, owner: Owner, itemId: number) {
+async function ownedItem(sql: SqlClient, owner: Owner, itemId: number) {
   if (owner.userId) {
-    return one<{ id: number; cart_id: number }>(
-      db,
+    return sql.one<{ id: number | string; cart_id: number | string }>(
       `SELECT ci.id, ci.cart_id FROM cart_items ci JOIN carts c ON c.id = ci.cart_id WHERE ci.id = ? AND c.user_id = ?`,
       [itemId, owner.userId],
     );
   }
   if (!owner.guestToken) return undefined;
-  return one<{ id: number; cart_id: number }>(
-    db,
+  return sql.one<{ id: number | string; cart_id: number | string }>(
     `SELECT ci.id, ci.cart_id FROM cart_items ci JOIN carts c ON c.id = ci.cart_id WHERE ci.id = ? AND c.guest_token = ?`,
     [itemId, owner.guestToken],
   );
 }
 
-export function mergeGuestCart(userId: number, guestToken: string | null) {
-  if (!guestToken) return;
-  const db = getDb();
-  const guest = one<{ id: number }>(db, `SELECT id FROM carts WHERE guest_token = ?`, [guestToken]);
-  if (!guest) return;
-  const userCartId = ensureCart(db, { userId, guestToken: null });
-  const items = all<{ variant_id: number; qty: number }>(db, `SELECT variant_id, qty FROM cart_items WHERE cart_id = ?`, [guest.id]);
-  const move = db.transaction(() => {
-    for (const item of items) {
-      const existing = one<{ id: number; qty: number }>(db, `SELECT id, qty FROM cart_items WHERE cart_id = ? AND variant_id = ?`, [
-        userCartId,
-        item.variant_id,
-      ]);
-      if (existing) {
-        db.prepare(`UPDATE cart_items SET qty = ? WHERE id = ?`).run(Math.min(10, existing.qty + item.qty), existing.id);
-      } else {
-        db.prepare(`INSERT INTO cart_items (cart_id, variant_id, qty) VALUES (?, ?, ?)`).run(userCartId, item.variant_id, Math.min(10, item.qty));
-      }
-    }
-    db.prepare(`DELETE FROM carts WHERE id = ?`).run(guest.id);
-  });
-  move();
+export async function updateCartItem(owner: Owner, itemId: number, qty: number) {
+  const sql = await getDb();
+  const item = await ownedItem(sql, owner, itemId);
+  if (!item) throw new StoreError(404, "That item isn't in your bag.");
+  await sql.run(`UPDATE cart_items SET qty = ? WHERE id = ?`, [qty, itemId]);
+  await sql.run(`UPDATE carts SET updated_at = ? WHERE id = ?`, [now(), num(item.cart_id)]);
+  return snapshot(sql, num(item.cart_id));
 }
 
-export function getRsvp(userId: number, eventId: number): RsvpStatus | null {
-  const row = one<{ status: RsvpStatus }>(getDb(), `SELECT status FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
+export async function removeCartItem(owner: Owner, itemId: number) {
+  const sql = await getDb();
+  const item = await ownedItem(sql, owner, itemId);
+  if (!item) throw new StoreError(404, "That item isn't in your bag.");
+  await sql.run(`DELETE FROM cart_items WHERE id = ?`, [itemId]);
+  await sql.run(`UPDATE carts SET updated_at = ? WHERE id = ?`, [now(), num(item.cart_id)]);
+  return snapshot(sql, num(item.cart_id));
+}
+
+export async function mergeGuestCart(userId: number, guestToken: string | null) {
+  if (!guestToken) return;
+  const sql = await getDb();
+  const guest = await sql.one<{ id: number | string }>(`SELECT id FROM carts WHERE guest_token = ?`, [guestToken]);
+  if (!guest) return;
+  const userCartId = await ensureCart(sql, { userId, guestToken: null });
+  const items = await sql.all<{ variant_id: number | string; qty: number | string }>(`SELECT variant_id, qty FROM cart_items WHERE cart_id = ?`, [
+    num(guest.id),
+  ]);
+  await withTransaction(async (tx) => {
+    for (const item of items) {
+      const existing = await tx.one<{ id: number | string; qty: number | string }>(
+        `SELECT id, qty FROM cart_items WHERE cart_id = ? AND variant_id = ?`,
+        [userCartId, num(item.variant_id)],
+      );
+      if (existing) {
+        await tx.run(`UPDATE cart_items SET qty = ? WHERE id = ?`, [Math.min(10, num(existing.qty) + num(item.qty)), num(existing.id)]);
+      } else {
+        await tx.run(`INSERT INTO cart_items (cart_id, variant_id, qty) VALUES (?, ?, ?)`, [userCartId, num(item.variant_id), Math.min(10, num(item.qty))]);
+      }
+    }
+    await tx.run(`DELETE FROM carts WHERE id = ?`, [num(guest.id)]);
+  });
+}
+
+export async function getRsvp(userId: number, eventId: number): Promise<RsvpStatus | null> {
+  const sql = await getDb();
+  const row = await sql.one<{ status: RsvpStatus }>(`SELECT status FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
   return row?.status ?? null;
 }
 
-export function listUserRsvps(userId: number): SavedRsvp[] {
-  const db = getDb();
-  const rows = all<EventRow & { status: RsvpStatus }>(
-    db,
+export async function listUserRsvps(userId: number): Promise<SavedRsvp[]> {
+  const sql = await getDb();
+  const rows = await sql.all<EventRow & { status: RsvpStatus }>(
     `SELECT e.*, r.status
      FROM rsvps r JOIN events e ON e.id = r.event_id
      WHERE r.user_id = ?
@@ -652,28 +771,29 @@ export function listUserRsvps(userId: number): SavedRsvp[] {
   return rows.map((row) => ({ status: row.status, event: mapEvent(row) }));
 }
 
-export function setRsvp(userId: number, eventId: number, status: RsvpStatus | "none") {
-  const db = getDb();
-  const event = one<{ id: number }>(db, `SELECT id FROM events WHERE id = ?`, [eventId]);
+export async function setRsvp(userId: number, eventId: number, status: RsvpStatus | "none") {
+  const sql = await getDb();
+  const event = await sql.one<{ id: number }>(`SELECT id FROM events WHERE id = ?`, [eventId]);
   if (!event) throw new StoreError(404, "That event could not be found.");
   if (status === "none") {
-    db.prepare(`DELETE FROM rsvps WHERE user_id = ? AND event_id = ?`).run(userId, eventId);
+    await sql.run(`DELETE FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
     return null;
   }
-  db.prepare(
+  await sql.run(
     `INSERT INTO rsvps (user_id, event_id, status, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(user_id, event_id) DO UPDATE SET status = excluded.status, created_at = excluded.created_at`,
-  ).run(userId, eventId, status, now());
+    [userId, eventId, status, now()],
+  );
   return status;
 }
 
-function makePublicId(db: Database.Database) {
+async function makePublicId(sql: SqlClient) {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const bytes = crypto.randomBytes(6);
     let id = "OTI-";
     for (const byte of bytes) id += alphabet[byte % alphabet.length];
-    const existing = one<{ id: number }>(db, `SELECT id FROM orders WHERE public_id = ?`, [id]);
+    const existing = await sql.one<{ id: number }>(`SELECT id FROM orders WHERE public_id = ?`, [id]);
     if (!existing) return id;
   }
   throw new StoreError(500, "Could not place the order. Try again.");
@@ -686,7 +806,7 @@ type OrderRow = {
   payment_provider: string;
   payment_status: string;
   payment_note: string;
-  subtotal_cents: number;
+  subtotal_cents: number | string;
   contact_name: string;
   contact_email: string;
   contact_phone: string | null;
@@ -694,27 +814,25 @@ type OrderRow = {
   ship_city: string;
   ship_state: string;
   ship_zip: string;
-  id: number;
+  id: number | string;
 };
 
-function mapOrder(db: Database.Database, row: OrderRow): OrderDetail {
-  const items = all<{
-    product_name: string;
-    variant_label: string;
-    image: string | null;
-    unit_price_cents: number;
-    qty: number;
-  }>(
-    db,
-    `SELECT product_name, variant_label, image, unit_price_cents, qty FROM order_items WHERE order_id = ? ORDER BY id`,
-    [row.id],
+async function mapOrder(sql: SqlClient, row: OrderRow): Promise<OrderDetail> {
+  const items = (
+    await sql.all<{
+      product_name: string;
+      variant_label: string;
+      image: string | null;
+      unit_price_cents: number | string;
+      qty: number | string;
+    }>(`SELECT product_name, variant_label, image, unit_price_cents, qty FROM order_items WHERE order_id = ? ORDER BY id`, [num(row.id)])
   ).map(
     (item): OrderItem => ({
       productName: item.product_name,
       variantLabel: item.variant_label,
       image: item.image,
-      unitPriceCents: item.unit_price_cents,
-      qty: item.qty,
+      unitPriceCents: num(item.unit_price_cents),
+      qty: num(item.qty),
     }),
   );
   return {
@@ -724,7 +842,7 @@ function mapOrder(db: Database.Database, row: OrderRow): OrderDetail {
     paymentProvider: row.payment_provider,
     paymentStatus: row.payment_status,
     paymentNote: row.payment_note,
-    subtotalCents: row.subtotal_cents,
+    subtotalCents: num(row.subtotal_cents),
     contactName: row.contact_name,
     contactEmail: row.contact_email,
     contactPhone: row.contact_phone,
@@ -736,23 +854,21 @@ function mapOrder(db: Database.Database, row: OrderRow): OrderDetail {
   };
 }
 
-export function placeOrder(userId: number, contact: ContactInput, payment: PaymentSnapshot): OrderDetail {
-  const db = getDb();
-  const cartId = findCartId(db, { userId, guestToken: null });
-  const lines = cartId ? all<CartRow>(db, CART_SQL, [cartId]) : [];
+export async function placeOrder(userId: number, contact: ContactInput, payment: PaymentSnapshot): Promise<OrderDetail> {
+  const sql = await getDb();
+  const cartId = await findCartId(sql, { userId, guestToken: null });
+  const lines = cartId ? await sql.all<CartRow>(CART_SQL, [cartId]) : [];
   if (!cartId || lines.length === 0) throw new StoreError(400, "Your bag is empty.");
-  const subtotal = lines.reduce((sum, line) => sum + line.price_cents * line.qty, 0);
-  const publicId = makePublicId(db);
+  const subtotal = lines.reduce((sum, line) => sum + num(line.price_cents) * num(line.qty), 0);
+  const publicId = await makePublicId(sql);
   const created = now();
-  const place = db.transaction(() => {
-    const info = db
-      .prepare(
-        `INSERT INTO orders (
+  const orderId = await withTransaction(async (tx) => {
+    const id = await tx.insert(
+      `INSERT INTO orders (
           public_id, user_id, status, payment_provider, payment_status, payment_note, subtotal_cents,
           contact_name, contact_email, contact_phone, ship_line1, ship_city, ship_state, ship_zip, created_at
         ) VALUES (?, ?, 'placed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+      [
         publicId,
         userId,
         payment.provider,
@@ -767,34 +883,33 @@ export function placeOrder(userId: number, contact: ContactInput, payment: Payme
         contact.state,
         contact.zip,
         created,
-      );
-    const orderId = Number(info.lastInsertRowid);
-    const insertItem = db.prepare(
-      `INSERT INTO order_items (order_id, variant_id, product_name, variant_label, image, unit_price_cents, qty)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ],
     );
     for (const line of lines) {
-      insertItem.run(orderId, line.variant_id, line.name, variantLabel(line), line.image, line.price_cents, line.qty);
+      await tx.run(
+        `INSERT INTO order_items (order_id, variant_id, product_name, variant_label, image, unit_price_cents, qty)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [id, num(line.variant_id), line.name, variantLabel(line), line.image, num(line.price_cents), num(line.qty)],
+      );
     }
-    db.prepare(`DELETE FROM cart_items WHERE cart_id = ?`).run(cartId);
-    return orderId;
+    await tx.run(`DELETE FROM cart_items WHERE cart_id = ?`, [cartId]);
+    return id;
   });
-  const orderId = place();
-  const row = one<OrderRow>(db, `SELECT * FROM orders WHERE id = ?`, [orderId]);
+  const row = await sql.one<OrderRow>(`SELECT * FROM orders WHERE id = ?`, [orderId]);
   if (!row) throw new StoreError(500, "Could not place the order. Try again.");
-  return mapOrder(db, row);
+  return mapOrder(sql, row);
 }
 
-export function listOrders(userId: number): OrderSummary[] {
-  const rows = all<{
+export async function listOrders(userId: number): Promise<OrderSummary[]> {
+  const sql = await getDb();
+  const rows = await sql.all<{
     public_id: string;
     created_at: string;
-    subtotal_cents: number;
+    subtotal_cents: number | string;
     payment_status: string;
     payment_provider: string;
-    item_count: number | null;
+    item_count: number | string | null;
   }>(
-    getDb(),
     `SELECT o.public_id, o.created_at, o.subtotal_cents, o.payment_status, o.payment_provider,
             (SELECT SUM(qty) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
      FROM orders o WHERE o.user_id = ? ORDER BY o.id DESC`,
@@ -803,15 +918,121 @@ export function listOrders(userId: number): OrderSummary[] {
   return rows.map((row) => ({
     publicId: row.public_id,
     createdAt: row.created_at,
-    subtotalCents: row.subtotal_cents,
+    subtotalCents: num(row.subtotal_cents),
     paymentStatus: row.payment_status,
     paymentProvider: row.payment_provider,
-    itemCount: row.item_count ?? 0,
+    itemCount: num(row.item_count),
   }));
 }
 
-export function getOrderForUser(userId: number, publicId: string): OrderDetail | null {
-  const db = getDb();
-  const row = one<OrderRow>(db, `SELECT * FROM orders WHERE user_id = ? AND public_id = ?`, [userId, publicId]);
-  return row ? mapOrder(db, row) : null;
+export async function getOrderForUser(userId: number, publicId: string): Promise<OrderDetail | null> {
+  const sql = await getDb();
+  const row = await sql.one<OrderRow>(`SELECT * FROM orders WHERE user_id = ? AND public_id = ?`, [userId, publicId]);
+  return row ? mapOrder(sql, row) : null;
+}
+
+function slugify(title: string) {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return slug || "event";
+}
+
+async function uniqueSlug(sql: SqlClient, title: string, ignoreId?: number) {
+  const base = slugify(title);
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const slug = attempt === 0 ? base : `${base}-${attempt + 1}`;
+    const existing = await sql.one<{ id: number | string }>(`SELECT id FROM events WHERE slug = ?`, [slug]);
+    if (!existing || (ignoreId && num(existing.id) === ignoreId)) return slug;
+  }
+  return `${base}-${crypto.randomBytes(3).toString("hex")}`;
+}
+
+function eventParams(input: EventInput, slug: string): SqlParam[] {
+  return [
+    slug,
+    input.title,
+    input.summary,
+    input.description,
+    input.startsAt,
+    input.endsAt,
+    input.locationName,
+    input.locationDetail,
+    input.flyer || DEFAULT_FLYER,
+    input.isSample ? 1 : 0,
+    input.featured ? 1 : 0,
+  ];
+}
+
+export async function listAdminEvents(): Promise<AdminEvent[]> {
+  const sql = await getDb();
+  const rows = await sql.all<EventRow & { going_count: number | string | null; interested_count: number | string | null }>(
+    `SELECT e.*,
+            COALESCE(SUM(CASE WHEN r.status = 'going' THEN 1 ELSE 0 END), 0) AS going_count,
+            COALESCE(SUM(CASE WHEN r.status = 'interested' THEN 1 ELSE 0 END), 0) AS interested_count
+     FROM events e
+     LEFT JOIN rsvps r ON r.event_id = e.id
+     GROUP BY e.id
+     ORDER BY e.starts_at ASC`,
+  );
+  return rows.map((row) => ({
+    ...mapEvent(row),
+    goingCount: num(row.going_count),
+    interestedCount: num(row.interested_count),
+  }));
+}
+
+export async function createEvent(input: EventInput): Promise<AdminEvent> {
+  const sql = await getDb();
+  const slug = await uniqueSlug(sql, input.title);
+  try {
+    const id = await sql.insert(
+      `INSERT INTO events (slug, title, summary, description, starts_at, ends_at, location_name, location_detail, flyer, is_sample, featured)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      eventParams(input, slug),
+    );
+    const created = (await listAdminEvents()).find((event) => event.id === id);
+    if (!created) throw new StoreError(500, "Could not save that event.");
+    return created;
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new StoreError(409, "An event with that title already exists.");
+    throw error;
+  }
+}
+
+export async function updateEvent(id: number, input: EventInput): Promise<AdminEvent> {
+  const sql = await getDb();
+  const existing = await sql.one<{ id: number | string; slug: string }>(`SELECT id, slug FROM events WHERE id = ?`, [id]);
+  if (!existing) throw new StoreError(404, "That event could not be found.");
+  await sql.run(
+    `UPDATE events
+     SET title = ?, summary = ?, description = ?, starts_at = ?, ends_at = ?, location_name = ?, location_detail = ?, flyer = ?, is_sample = ?, featured = ?
+     WHERE id = ?`,
+    [
+      input.title,
+      input.summary,
+      input.description,
+      input.startsAt,
+      input.endsAt,
+      input.locationName,
+      input.locationDetail,
+      input.flyer || DEFAULT_FLYER,
+      input.isSample ? 1 : 0,
+      input.featured ? 1 : 0,
+      id,
+    ],
+  );
+  const updated = (await listAdminEvents()).find((event) => event.id === id);
+  if (!updated) throw new StoreError(500, "Could not update that event.");
+  return updated;
+}
+
+export async function deleteEvent(id: number) {
+  const sql = await getDb();
+  const existing = await sql.one<{ id: number }>(`SELECT id FROM events WHERE id = ?`, [id]);
+  if (!existing) throw new StoreError(404, "That event could not be found.");
+  await sql.run(`DELETE FROM rsvps WHERE event_id = ?`, [id]);
+  await sql.run(`DELETE FROM events WHERE id = ?`, [id]);
 }

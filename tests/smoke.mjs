@@ -45,12 +45,12 @@ function variantId(slug, preference) {
   return rows.find((row) => row.size === preference.size && row.color === (preference.color ?? null)) ?? rows[0];
 }
 
-function eventId(slug) {
+function sampleEvent() {
   const db = new Database("data/oti.db", { readonly: true });
-  const row = db.prepare("SELECT id FROM events WHERE slug = ?").get(slug);
+  const row = db.prepare("SELECT id, slug, title FROM events WHERE is_sample = 1 ORDER BY starts_at ASC").get();
   db.close();
-  assert.ok(row, `missing event ${slug}`);
-  return row.id;
+  assert.ok(row, "missing a sample event");
+  return row;
 }
 
 async function waitForServer() {
@@ -76,7 +76,7 @@ async function main() {
   const homeHtml = await home.text();
   assert.match(homeHtml, /Fuel the movement/);
   assert.match(homeHtml, /OTI Blackline Tee/);
-  assert.match(homeHtml, /Sample listing/);
+  assert.match(homeHtml, /Sample listing|Next event|Featured event/);
 
   const shop = await fetch(`${base}/shop?category=headwear`);
   const shopHtml = await shop.text();
@@ -89,7 +89,7 @@ async function main() {
 
   const events = await fetch(`${base}/events`);
   const eventsHtml = await events.text();
-  assert.match(eventsHtml, /Sample event: Victorville Night Meet/);
+  assert.match(eventsHtml, /Sample listing/);
   assert.match(eventsHtml, /not real Overtake Industries events/);
 
   const guest = new Jar();
@@ -119,15 +119,15 @@ async function main() {
   assert.equal(account.status, 200);
   assert.match(await account.text(), /Test Driver/);
 
-  const meetId = eventId("sample-victorville-night-meet");
-  const rsvp = await guest.fetch("/api/rsvp", json({ eventId: meetId, status: "interested" }));
+  const meet = sampleEvent();
+  const rsvp = await guest.fetch("/api/rsvp", json({ eventId: meet.id, status: "interested" }));
   assert.equal(rsvp.status, 200, await rsvp.clone().text());
   const accountAfter = await guest.fetch("/account");
   const accountAfterHtml = await accountAfter.text();
-  assert.match(accountAfterHtml, /Victorville Night Meet/);
+  assert.match(accountAfterHtml, new RegExp(meet.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.match(accountAfterHtml, /Interested/);
 
-  const loggedOutRsvp = await fetch(`${base}/api/rsvp`, json({ eventId: meetId, status: "going" }));
+  const loggedOutRsvp = await fetch(`${base}/api/rsvp`, json({ eventId: meet.id, status: "going" }));
   assert.equal(loggedOutRsvp.status, 401);
 
   const checkout = await guest.fetch(

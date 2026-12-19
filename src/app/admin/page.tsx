@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { forbidden, redirect } from "next/navigation";
+import { AdminEvents } from "@/components/AdminEvents";
+import { getAdminAccess } from "@/lib/admin";
+import { listAdminEvents } from "@/lib/db";
+
+export const metadata: Metadata = { title: "Events manager" };
+
+export default async function AdminPage() {
+  const access = await getAdminAccess();
+  if (access.status === "anonymous") redirect("/login?next=/admin");
+  if (access.status === "forbidden") forbidden();
+
+  const events = await listAdminEvents();
+  return (
+    <div className="mx-auto max-w-3xl px-5 py-8">
+      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Admin</p>
+      <h1 className="text-4xl font-extrabold">Events manager</h1>
+      <p className="mt-2 text-sm leading-relaxed text-white/65">
+        Create, edit, or delete meets from your phone. RSVP counts update as people tap Going or Interested.
+      </p>
+      <AdminEvents initialEvents={events} />
+    </div>
+  );
+}

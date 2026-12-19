@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { storeHealth } from "@/lib/db";
 
 export async function GET() {
-  getDb();
-  return NextResponse.json({ ok: true });
+  try {
+    const health = await storeHealth();
+    return NextResponse.json(health);
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
 }

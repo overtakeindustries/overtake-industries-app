@@ -16,7 +16,7 @@ function cartBody(cart: CartSnapshot, extra: Record<string, unknown> = {}) {
 
 export async function GET() {
   const { owner } = await getViewer();
-  return cartBody(readCart(owner.userId ? { userId: owner.userId, guestToken: null } : owner));
+  return cartBody(await readCart(owner.userId ? { userId: owner.userId, guestToken: null } : owner));
 }
 
 export async function POST(request: Request) {
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (!variantId || !qty) return NextResponse.json({ error: "Pick a style and a quantity from 1 to 10." }, { status: 400 });
     const { owner } = await getViewer();
     const cartOwner = owner.userId ? { userId: owner.userId, guestToken: null } : owner;
-    const result = addToCart(cartOwner, variantId, qty);
+    const result = await addToCart(cartOwner, variantId, qty);
     return cartBody(result.cart, { ok: true, notice: result.notice });
   } catch (error) {
     return jsonError(error, "Could not add that to the bag.");
@@ -44,7 +44,7 @@ export async function PATCH(request: Request) {
     if (!itemId || !qty) return NextResponse.json({ error: "Quantity has to be from 1 to 10." }, { status: 400 });
     const { owner } = await getViewer();
     const cartOwner = owner.userId ? { userId: owner.userId, guestToken: null } : owner;
-    return cartBody(updateCartItem(cartOwner, itemId, qty));
+    return cartBody(await updateCartItem(cartOwner, itemId, qty));
   } catch (error) {
     return jsonError(error, "Could not update the bag.");
   }
@@ -56,7 +56,7 @@ export async function DELETE(request: Request) {
     if (!itemId) return NextResponse.json({ error: "That item isn't in your bag." }, { status: 400 });
     const { owner } = await getViewer();
     const cartOwner = owner.userId ? { userId: owner.userId, guestToken: null } : owner;
-    return cartBody(removeCartItem(cartOwner, itemId));
+    return cartBody(await removeCartItem(cartOwner, itemId));
   } catch (error) {
     return jsonError(error, "Could not update the bag.");
   }

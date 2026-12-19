@@ -11,11 +11,11 @@ export async function POST(request: Request) {
   const parsed = parseLogin(await readJson(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   try {
-    const user = authenticate(parsed.email, parsed.password);
+    const user = await authenticate(parsed.email, parsed.password);
     if (!user) return NextResponse.json({ error: "Email or password doesn't match." }, { status: 401 });
     const viewer = await getViewer();
-    mergeGuestCart(user.id, viewer.guestToken);
-    const token = createSession(user.id);
+    await mergeGuestCart(user.id, viewer.guestToken);
+    const token = await createSession(user.id);
     const jar = await cookies();
     jar.set(SESSION_COOKIE, token, sessionCookieOptions(requestProtocol(request)));
     return NextResponse.json({ ok: true, name: user.name, email: user.email });

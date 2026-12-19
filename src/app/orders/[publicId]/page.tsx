@@ -16,7 +16,7 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
   if (!/^OTI-[A-Z2-9]+$/.test(publicId)) redirect("/account");
   const { user } = await getViewer();
   if (!user) redirect(`/login?next=/orders/${publicId}`);
-  const order = getOrderForUser(user.id, publicId);
+  const order = await getOrderForUser(user.id, publicId);
   if (!order) {
     return (
       <div className="mx-auto max-w-xl px-5 py-16">

@@ -1,4 +1,5 @@
-import type { ContactInput } from "./types";
+import { pacificLocalToIso } from "./format";
+import type { ContactInput, EventInput } from "./types";
 
 export function safeNext(next: string | null | undefined, fallback = "/account") {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
@@ -65,6 +66,64 @@ export function parseCheckout(body: unknown): { ok: true; contact: ContactInput 
   if (!/^[A-Z]{2}$/.test(contact.state)) return { ok: false, error: "Use the 2-letter state, like CA." };
   if (!/^\d{5}(-\d{4})?$/.test(contact.zip)) return { ok: false, error: "Enter a 5-digit ZIP code." };
   return { ok: true, contact };
+}
+
+function asBool(value: unknown) {
+  return value === true || value === 1 || value === "1" || value === "true" || value === "on";
+}
+
+function flyerOk(flyer: string) {
+  if (!flyer) return true;
+  if (flyer.startsWith("/") && !flyer.startsWith("//") && !flyer.includes("..") && flyer.length <= 300) return true;
+  if (/^https?:\/\//i.test(flyer) && flyer.length <= 500) return true;
+  if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(flyer) && flyer.length <= 1_400_000) return true;
+  return false;
+}
+
+export function parseEvent(body: unknown): { ok: true; event: EventInput } | { ok: false; error: string } {
+  if (!body || typeof body !== "object") return { ok: false, error: "Add the event details." };
+  const record = body as Record<string, unknown>;
+  const text = (key: string) => (typeof record[key] === "string" ? record[key].trim() : "");
+  const title = text("title");
+  const description = text("description");
+  const locationName = text("locationName");
+  const locationDetail = text("locationDetail");
+  const date = text("date");
+  const time = text("time").slice(0, 5);
+  const endDate = text("endDate");
+  const endTime = text("endTime").slice(0, 5);
+  const flyer = text("flyer");
+  let summary = text("summary");
+  if (title.length < 3 || title.length > 120) return { ok: false, error: "Enter an event title." };
+  if (description.length < 10 || description.length > 4000) return { ok: false, error: "Add a short description of the event." };
+  if (locationName.length < 2 || locationName.length > 120) return { ok: false, error: "Enter the venue or location name." };
+  if (locationDetail.length < 2 || locationDetail.length > 200) return { ok: false, error: "Enter the city or address." };
+  const startsAt = pacificLocalToIso(date, time);
+  if (!startsAt) return { ok: false, error: "Enter the event date and start time." };
+  let endsAt: string | null = null;
+  if (endDate || endTime) {
+    endsAt = pacificLocalToIso(endDate || date, endTime || time);
+    if (!endsAt) return { ok: false, error: "Enter a valid end date and time, or leave them blank." };
+    if (endsAt <= startsAt) return { ok: false, error: "The end time needs to be after the start time." };
+  }
+  if (!flyerOk(flyer)) return { ok: false, error: "Use a flyer image URL, a site path, or a photo under about 1 MB." };
+  if (!summary) summary = description.split(/(?<=\.)\s/)[0]?.slice(0, 180) || description.slice(0, 180);
+  if (summary.length > 220) summary = summary.slice(0, 220);
+  return {
+    ok: true,
+    event: {
+      title,
+      summary,
+      description,
+      startsAt,
+      endsAt,
+      locationName,
+      locationDetail,
+      flyer,
+      isSample: asBool(record.isSample),
+      featured: asBool(record.featured),
+    },
+  };
 }
 
 export function parseRsvp(body: unknown): { ok: true; eventId: number; status: "going" | "interested" | "none" } | { ok: false; error: string } {

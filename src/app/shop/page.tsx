@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Shop" };
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const { category } = await searchParams;
-  const all = listProducts();
+  const all = await listProducts();
   const known = CATEGORIES.find((item) => item.id === category);
   const invalid = Boolean(category) && !known;
   const products = known ? all.filter((product) => product.category === known.id) : invalid ? [] : all;

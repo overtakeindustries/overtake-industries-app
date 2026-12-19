@@ -8,16 +8,16 @@ import { getViewer } from "@/lib/identity";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const event = getEventBySlug(slug);
+  const event = await getEventBySlug(slug);
   return { title: event?.title ?? "Events" };
 }
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const event = getEventBySlug(slug);
+  const event = await getEventBySlug(slug);
   if (!event) notFound();
   const viewer = await getViewer();
-  const rsvp = viewer.user ? getRsvp(viewer.user.id, event.id) : null;
+  const rsvp = viewer.user ? await getRsvp(viewer.user.id, event.id) : null;
   const start = eventParts(event.startsAt);
   const end = event.endsAt ? eventParts(event.endsAt) : null;
 
@@ -27,6 +27,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <div>
         <Link href="/events" className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/50">All events</Link>
         {event.isSample ? <div className="mt-3"><span className="sample-badge">Sample listing</span></div> : null}
+        {!event.isSample && event.featured ? <div className="mt-3"><span className="featured-badge">Featured</span></div> : null}
         <h1 className="mt-3 text-4xl font-extrabold leading-tight">{event.title}</h1>
         <dl className="mt-5 space-y-3 text-sm">
           <div>

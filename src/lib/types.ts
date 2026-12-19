@@ -64,6 +64,25 @@ export type EventItem = {
   locationDetail: string;
   flyer: string;
   isSample: boolean;
+  featured: boolean;
+};
+
+export type AdminEvent = EventItem & {
+  goingCount: number;
+  interestedCount: number;
+};
+
+export type EventInput = {
+  title: string;
+  summary: string;
+  description: string;
+  startsAt: string;
+  endsAt: string | null;
+  locationName: string;
+  locationDetail: string;
+  flyer: string;
+  isSample: boolean;
+  featured: boolean;
 };
 
 export type RsvpStatus = "going" | "interested";

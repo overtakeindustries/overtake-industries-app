@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   const parsed = parseRsvp(await readJson(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   try {
-    const status = setRsvp(user.id, parsed.eventId, parsed.status);
+    const status = await setRsvp(user.id, parsed.eventId, parsed.status);
     return NextResponse.json({ ok: true, status });
   } catch (error) {
     return jsonError(error, "Could not save that RSVP.");

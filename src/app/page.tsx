@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
 import { RsvpControls } from "@/components/RsvpControls";
-import { getNextEvent, getRsvp, listProducts } from "@/lib/db";
+import { getNextEvent, getRsvp, listEvents, listProducts } from "@/lib/db";
 import { eventParts } from "@/lib/format";
 import { INSTAGRAM_URL } from "@/lib/brand";
 import { getViewer } from "@/lib/identity";
 
 export default async function HomePage() {
-  const [products, nextEvent, viewer] = await Promise.all([Promise.resolve(listProducts()), Promise.resolve(getNextEvent()), getViewer()]);
+  const [products, nextEvent, events, viewer] = await Promise.all([listProducts(), getNextEvent(), listEvents(), getViewer()]);
   const featured = products.filter((product) => product.featured);
   const when = nextEvent ? eventParts(nextEvent.startsAt) : null;
-  const rsvp = viewer.user && nextEvent ? getRsvp(viewer.user.id, nextEvent.id) : null;
+  const rsvp = viewer.user && nextEvent ? await getRsvp(viewer.user.id, nextEvent.id) : null;
+  const hasSamples = events.some((event) => event.isSample);
+  const hasRealEvents = events.some((event) => !event.isSample);
 
   return (
     <div>
@@ -45,11 +47,12 @@ export default async function HomePage() {
 
       {nextEvent && when ? (
         <section className="mx-auto max-w-6xl px-5 py-10" id="next-event">
-          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">{nextEvent.isSample ? "Sample event" : "Next up"}</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">{nextEvent.isSample ? "Sample event" : nextEvent.featured ? "Featured event" : "Next up"}</p>
           <article className="mt-4 grid gap-4 border border-white/10 bg-[#121212] p-3 sm:grid-cols-[140px_1fr] sm:p-4">
             <img src={nextEvent.flyer} alt={nextEvent.isSample ? `Sample flyer for ${nextEvent.title}` : nextEvent.title} className="aspect-[3/4] w-full object-cover sm:h-full" />
             <div className="flex flex-col justify-center py-1">
               {nextEvent.isSample ? <span className="sample-badge w-fit">Sample listing</span> : null}
+              {!nextEvent.isSample && nextEvent.featured ? <span className="featured-badge w-fit">Featured</span> : null}
               <h2 className="mt-3 text-2xl font-extrabold leading-tight">{nextEvent.title}</h2>
               <p className="mt-2 text-sm text-white/75">
                 {when.weekday} {when.month} {when.day}, {when.year} · {when.time} Pacific
@@ -95,7 +98,7 @@ export default async function HomePage() {
             <p className="mt-4 text-base leading-relaxed text-white/85">
               From night meets to city shoots, we create moments that leave a mark. Lock in your slot, rep your ride, and let’s make moves the OTI way.
             </p>
-            <Link href="/events" className="btn btn-primary mt-6">See sample events</Link>
+            <Link href="/events" className="btn btn-primary mt-6">{hasRealEvents ? "See events" : "See sample events"}</Link>
           </div>
         </div>
       </section>
@@ -109,7 +112,12 @@ export default async function HomePage() {
           Overtake Industries LLC is an automotive lifestyle and entertainment brand. This app shows a selection of real product names, prices, and photos from the public OTI store.
         </p>
         <p className="text-sm leading-relaxed text-white/75">
-          Event cards are samples, not dates on the real calendar. Watch{" "}
+          {hasSamples
+            ? "Sample event cards are not dates on the real calendar. "
+            : hasRealEvents
+              ? "Upcoming meets are listed on the events page. "
+              : "Official dates will be posted as they are locked in. "}
+          Watch{" "}
           <a href={INSTAGRAM_URL} className="font-bold text-white underline" target="_blank" rel="noreferrer">
             @overtake__industries
           </a>{" "}
