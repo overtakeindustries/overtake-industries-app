@@ -1,0 +1,103 @@
+import type { Metadata } from "next";
+import { LegalPage, LegalSection } from "@/components/LegalPage";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "How Overtake Industries LLC collects, uses, and deletes account, bag, RSVP, and order-request data.",
+};
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage kicker="Legal" title="Privacy Policy" updated="December 19, 2026">
+      <LegalSection title="Who we are">
+        <p>
+          This Privacy Policy explains how Overtake Industries LLC (“OTI,” “we,” “us”) handles information in this shop and events app. We are based in Victorville, California. Contact us at{" "}
+          <a href="mailto:overtakeindustry@gmail.com" className="font-bold text-white underline">
+            overtakeindustry@gmail.com
+          </a>
+          .
+        </p>
+        <p>
+          This policy covers this app only. Purchases on the live shop at overtakeindustries.store are handled by that store and its own privacy practices.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Information we collect">
+        <p>We collect only what the app needs to run accounts, bags, RSVPs, and order requests.</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong className="text-white">Accounts.</strong> Name, email address, and a password hash. We do not store the plain password.
+          </li>
+          <li>
+            <strong className="text-white">Bags.</strong> The styles and quantities you add, tied to a guest cookie before login or to your account after login.
+          </li>
+          <li>
+            <strong className="text-white">RSVPs.</strong> Whether you mark an event Going or Interested, linked to your account.
+          </li>
+          <li>
+            <strong className="text-white">Order requests.</strong> Name, email, optional phone number, shipping address, and the items in the bag. This app does not collect card numbers or charge a card.
+          </li>
+          <li>
+            <strong className="text-white">Technical data.</strong> Session and guest cookies, and basic server logs needed to keep the site running.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="How we use information">
+        <p>We use this information to:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Create and keep you signed in to your account</li>
+          <li>Save your bag and move a guest bag onto your account after login</li>
+          <li>Save RSVPs and show them on your account page</li>
+          <li>Save order requests and show your order history</li>
+          <li>Let admin accounts manage events</li>
+          <li>Respond if you email us about your data</li>
+        </ul>
+        <p>We do not sell your personal information. We do not use this app for third-party advertising profiles.</p>
+      </LegalSection>
+
+      <LegalSection title="Cookies">
+        <p>This app uses two first-party cookies that are needed for it to work:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong className="text-white">oti_session</strong> keeps you logged in for up to 30 days.
+          </li>
+          <li>
+            <strong className="text-white">oti_guest</strong> keeps a guest bag on the phone before you log in, for up to 400 days.
+          </li>
+        </ul>
+        <p>These cookies are HTTP-only and are not used to track you across other websites. You can clear them in your browser, which will sign you out and empty a guest bag.</p>
+      </LegalSection>
+
+      <LegalSection title="Where data is stored">
+        <p>
+          Account, bag, RSVP, and order-request records are stored in the app database. Depending on how the site is hosted, that database may be a local SQLite file or a hosted Postgres database such as Supabase. Hosting and database providers process the data only to run the service.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="How long we keep data">
+        <p>
+          We keep account, bag, RSVP, and order-request records while the account exists or until you ask us to delete them. Session cookies expire after 30 days. Guest bag cookies expire after 400 days, or sooner if you clear cookies.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Deleting your data">
+        <p>
+          To access, correct, or delete your account, bag, RSVPs, or order requests, email{" "}
+          <a href="mailto:overtakeindustry@gmail.com" className="font-bold text-white underline">
+            overtakeindustry@gmail.com
+          </a>{" "}
+          from the address on the account, or include enough detail for us to find the account. We will delete or update the records we control, unless we must keep a limited record for security, legal, or order-history reasons.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Children">
+        <p>This app is not directed at children under 13. We do not knowingly collect personal information from children under 13. If you believe a child has created an account, email us and we will delete it.</p>
+      </LegalSection>
+
+      <LegalSection title="Changes">
+        <p>If we update this policy, we will change the date at the top of this page. Continued use of the app after an update means you accept the revised policy.</p>
+      </LegalSection>
+    </LegalPage>
+  );
+}

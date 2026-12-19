@@ -144,6 +144,10 @@ textarea.field {
   min-height: 7rem;
 }
 
+.legal-copy a {
+  overflow-wrap: anywhere;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

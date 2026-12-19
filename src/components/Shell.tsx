@@ -62,7 +62,11 @@ export function Shell({
           </div>
         </div>
         <div className="border-t border-white/10 px-5 py-4 text-center text-xs text-white/45">
-          © {new Date().getFullYear()} Overtake Industries LLC. Victorville, California.
+          <p>© {new Date().getFullYear()} Overtake Industries LLC. Victorville, California.</p>
+          <p className="mt-2 flex items-center justify-center gap-5 text-white/70">
+            <Link href="/privacy" className="inline-flex min-h-10 items-center hover:text-accent">Privacy</Link>
+            <Link href="/terms" className="inline-flex min-h-10 items-center hover:text-accent">Terms</Link>
+          </p>
         </div>
       </footer>
     </>

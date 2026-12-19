@@ -34,6 +34,8 @@ The free Render disk is temporary. Until `DATABASE_URL` is set, accounts, bags, 
 
 Admin events: log in with the admin email, open Account, then tap Admin. `/admin` can create, edit, and delete events and shows Going / Interested counts.
 
+Privacy Policy: `/privacy`. Terms of Service: `/terms`. Both are linked in the site footer. Use `/privacy` as the App Store privacy policy URL.
+
 Create a shopper account to save a bag, RSVPs, and order requests. The bag is saved on the phone before login, then moves onto the account.
 
 To wipe the local SQLite file, orders, accounts, and start over:
