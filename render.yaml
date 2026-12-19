@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: overtake-industries-app
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.24.0"
+      - key: COOKIE_SECURE
+        value: "1"

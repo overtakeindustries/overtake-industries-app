@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { registerUser, createSession } from "@/lib/auth";
-import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/cookies";
+import { SESSION_COOKIE, requestProtocol, sessionCookieOptions } from "@/lib/cookies";
 import { mergeGuestCart } from "@/lib/db";
 import { jsonError, readJson } from "@/lib/http";
 import { getViewer } from "@/lib/identity";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     mergeGuestCart(user.id, viewer.guestToken);
     const token = createSession(user.id);
     const jar = await cookies();
-    jar.set(SESSION_COOKIE, token, sessionCookieOptions(new URL(request.url).protocol));
+    jar.set(SESSION_COOKIE, token, sessionCookieOptions(requestProtocol(request)));
     return NextResponse.json({ ok: true, name: user.name, email: user.email });
   } catch (error) {
     return jsonError(error, "Could not create the account.");

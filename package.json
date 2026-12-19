@@ -1,10 +1,13 @@
 {
   "name": "overtake-industries",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
     "typecheck": "tsc --noEmit",
     "db:reset": "rm -f data/oti.db data/oti.db-wal data/oti.db-shm"
   },

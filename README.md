@@ -12,6 +12,19 @@ npm start
 
 Open http://localhost:3000.
 
+`npm start` listens on `0.0.0.0` and uses the `PORT` environment variable when a host such as Render sets it. On a fresh start the app creates `data/oti.db` and seeds the shop products and sample events automatically.
+
+## Render
+
+Use a Node web service with:
+
+- Build command: `npm ci --include=dev && npm run build`
+- Start command: `npm start`
+- Node version: `22.24.0` (`NODE_VERSION` or the repo `.node-version` file)
+- Environment: `COOKIE_SECURE=1`
+
+The free Render disk is temporary. Accounts, bags, RSVPs, and order requests reset when the service restarts. Products and sample events seed again automatically.
+
 Create a shopper account to save a bag, RSVPs, and order requests. The bag is saved on the phone before login, then moves onto the account.
 
 To wipe orders, accounts, and start over:

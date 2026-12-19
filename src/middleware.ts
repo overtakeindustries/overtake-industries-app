@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { GUEST_COOKIE, guestCookieOptions } from "./lib/cookies";
+import { GUEST_COOKIE, guestCookieOptions, requestProtocol } from "./lib/cookies";
 
 export function middleware(request: NextRequest) {
   if (request.cookies.get(GUEST_COOKIE)?.value) return NextResponse.next();
@@ -7,7 +7,7 @@ export function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-oti-guest", token);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
-  response.cookies.set(GUEST_COOKIE, token, guestCookieOptions(request.nextUrl.protocol));
+  response.cookies.set(GUEST_COOKIE, token, guestCookieOptions(requestProtocol(request)));
   return response;
 }
 

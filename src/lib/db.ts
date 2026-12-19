@@ -55,10 +55,22 @@ function isConstraint(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && String((error as { code: string }).code).includes("SQLITE_CONSTRAINT");
 }
 
+function dataDir() {
+  const preferred = process.env.OTI_DATA_DIR || path.join(process.cwd(), "data");
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    fs.accessSync(preferred, fs.constants.W_OK);
+    return preferred;
+  } catch {
+    const fallback = path.join("/tmp", "oti-data");
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+}
+
 export function getDb() {
   if (globalDb.__otiDb) return globalDb.__otiDb;
-  const dir = path.join(process.cwd(), "data");
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = dataDir();
   const db = new Database(path.join(dir, "oti.db"));
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
