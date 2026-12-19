@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { OrderRequestNote } from "@/components/OrderRequestNote";
 import { money, variantLabel } from "@/lib/format";
 import type { CartLine } from "@/lib/types";
 
@@ -39,7 +40,7 @@ export function CartEditor({ items, loggedIn }: { items: CartLine[]; loggedIn: b
       <ul className="divide-y divide-white/10 border-y border-white/10">
         {items.map((item) => (
           <li key={item.itemId} className="flex gap-3 py-4">
-            <Link href={`/shop/${item.slug}`} className="h-28 w-24 shrink-0 border border-white/10 bg-[#101010]">
+            <Link href={`/shop/${item.slug}`} className="h-28 w-24 shrink-0 border border-white/10 bg-[#2a2a2a]">
               <img src={item.image} alt="" className="h-full w-full object-contain" />
             </Link>
             <div className="min-w-0 flex-1">
@@ -67,14 +68,17 @@ export function CartEditor({ items, loggedIn }: { items: CartLine[]; loggedIn: b
           <span className="text-white/65">Merchandise</span>
           <span className="font-bold">{money(subtotal)}</span>
         </div>
+        <div className="mt-3">
+          <OrderRequestNote compact />
+        </div>
         <p className="mt-3 text-sm leading-relaxed text-white/55">
-          Shipping and tax aren’t calculated yet. Checkout saves the order and does not charge a card.
+          Shipping and tax aren’t calculated in this app.
         </p>
         <p className="mt-3 text-sm text-white/70">
           {loggedIn ? "This bag is saved to your account." : "This bag is saved on this phone. Log in and it moves to your account."}
         </p>
         {error ? <p className="mt-3 text-sm text-accent" role="alert">{error}</p> : null}
-        <Link href="/checkout" className="btn btn-primary btn-full mt-5">Checkout</Link>
+        <Link href="/checkout" className="btn btn-primary btn-full mt-5">Request order</Link>
       </aside>
     </div>
   );

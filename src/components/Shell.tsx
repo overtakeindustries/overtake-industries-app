@@ -45,11 +45,6 @@ export function Shell({
                   Live shop
                 </a>
               </li>
-              <li>
-                <a href="https://overtake-industries.com" className="hover:text-accent" target="_blank" rel="noreferrer">
-                  overtake-industries.com
-                </a>
-              </li>
             </ul>
           </div>
           <div>

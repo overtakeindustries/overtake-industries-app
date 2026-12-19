@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LiveShopLink } from "@/components/LiveShopLink";
 import { money, orderDate, paymentLabel } from "@/lib/format";
 import { getOrderForUser } from "@/lib/db";
 import { getViewer } from "@/lib/identity";
@@ -28,17 +29,20 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-8">
-      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-accent">Order saved</p>
+      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-accent">Order request saved</p>
       <h1 className="mt-2 text-4xl font-extrabold">{order.publicId}</h1>
       <p className="mt-2 text-sm text-white/65">{orderDate(order.createdAt)} · {paymentLabel(order.paymentStatus)}</p>
       <div className="mt-6 border border-accent/40 bg-accent/10 p-4 text-sm leading-relaxed">
-        {order.paymentNote}
+        <p>{order.paymentNote}</p>
+        <p className="mt-2">
+          This request does not ship merch. To buy now, use the <LiveShopLink />.
+        </p>
       </div>
       <ul className="mt-6 divide-y divide-white/10 border-y border-white/10">
         {order.items.map((item, index) => (
           <li key={`${item.productName}-${item.variantLabel}-${index}`} className="flex gap-3 py-4">
             {item.image ? (
-              <img src={item.image} alt="" className="h-20 w-16 border border-white/10 object-contain" />
+              <img src={item.image} alt="" className="h-20 w-16 border border-white/10 bg-[#2a2a2a] object-contain" />
             ) : null}
             <div className="flex-1">
               <p className="font-bold">{item.productName}</p>

@@ -38,7 +38,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="md:mx-auto md:grid md:max-w-6xl md:grid-cols-2 md:gap-10 md:px-5 md:py-8">
-      <div className="flex h-[30vh] min-h-[210px] items-center justify-center bg-[#101010] md:h-auto md:min-h-[70vh] md:border md:border-white/10">
+      <div className="flex h-[30vh] min-h-[210px] items-center justify-center bg-[#2a2a2a] md:h-auto md:min-h-[70vh] md:border md:border-white/10">
         <img src={product.image} alt={product.name} className="h-full w-full object-contain" />
       </div>
       <div className="px-5 pb-8 pt-5 md:px-0 md:py-0">
@@ -47,13 +47,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </Link>
         <h1 className="mt-2 text-3xl font-extrabold leading-tight">{product.name}</h1>
         <AddToCart variants={product.variants} />
-        <Description text={product.description} />
-        <p className="mt-6 text-xs leading-relaxed text-white/45">
-          Photo and price from the public OTI shop.{" "}
-          <a href={product.sourceUrl} className="underline" target="_blank" rel="noreferrer">
-            View on overtakeindustries.store
-          </a>
+        <a href={product.sourceUrl} className="btn btn-ghost btn-full mt-3" target="_blank" rel="noreferrer">
+          Buy on the live shop
+        </a>
+        <p className="mt-3 text-sm leading-relaxed text-white/60">
+          Adding to the bag here saves an order request. No card is charged in this app.
         </p>
+        <Description text={product.description} />
       </div>
     </div>
   );

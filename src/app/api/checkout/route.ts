@@ -7,7 +7,7 @@ import { parseCheckout } from "@/lib/validate";
 
 export async function POST(request: Request) {
   const { user } = await getViewer();
-  if (!user) return NextResponse.json({ error: "Log in to place an order.", login: true }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "Log in to save an order request.", login: true }, { status: 401 });
   const parsed = parseCheckout(await readJson(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   try {
@@ -23,6 +23,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true, publicId: order.publicId, redirectUrl: external?.url ?? null });
   } catch (error) {
-    return jsonError(error, "Could not place the order.");
+    return jsonError(error, "Could not save the order request.");
   }
 }

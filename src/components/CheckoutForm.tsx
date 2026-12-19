@@ -40,7 +40,7 @@ export function CheckoutForm({
       });
       const data = (await response.json()) as { error?: string; publicId?: string; redirectUrl?: string | null };
       if (!response.ok || !data.publicId) {
-        setError(data.error || "Could not place the order.");
+        setError(data.error || "Could not save the order request.");
         return;
       }
       if (data.redirectUrl) {
@@ -50,7 +50,7 @@ export function CheckoutForm({
       router.push(`/orders/${data.publicId}`);
       router.refresh();
     } catch {
-      setError("Could not place the order. Try again.");
+      setError("Could not save the order request. Try again.");
     } finally {
       setPending(false);
     }
@@ -59,7 +59,10 @@ export function CheckoutForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
       <div className="space-y-4">
-        <h2 className="text-lg font-extrabold">Ship to</h2>
+        <h2 className="text-lg font-extrabold">Contact and shipping details</h2>
+        <p className="text-sm leading-relaxed text-white/60">
+          These details stay on the saved request. This app does not charge a card or ship the order yet.
+        </p>
         <label className="block">
           <span className="field-label">Name</span>
           <input className="field" name="name" autoComplete="name" required defaultValue={defaultName} />
@@ -92,7 +95,7 @@ export function CheckoutForm({
         </label>
       </div>
       <aside className="h-fit border border-white/10 bg-[#121212] p-4">
-        <h2 className="text-lg font-extrabold">Order summary</h2>
+        <h2 className="text-lg font-extrabold">Request summary</h2>
         <ul className="mt-4 space-y-3">
           {items.map((item) => (
             <li key={item.itemId} className="flex justify-between gap-3 text-sm">
@@ -108,15 +111,9 @@ export function CheckoutForm({
           <span>Merchandise</span>
           <span className="text-lg font-extrabold">{money(subtotal)}</span>
         </div>
-        <div className="mt-4 border border-accent/40 bg-accent/10 p-3 text-sm leading-relaxed">
-          <p className="font-extrabold uppercase tracking-[0.12em] text-accent">Payment not connected</p>
-          <p className="mt-1 text-white/80">
-            Placing this order saves it to your account. No card is charged. Stripe or Shopify can be plugged in later without changing this screen.
-          </p>
-        </div>
         {error ? <p className="mt-3 text-sm text-accent" role="alert">{error}</p> : null}
         <button className="btn btn-primary btn-full mt-4" type="submit" disabled={pending}>
-          {pending ? "Saving order…" : "Place order"}
+          {pending ? "Saving request…" : "Save order request"}
         </button>
       </aside>
     </form>

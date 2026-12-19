@@ -52,19 +52,19 @@ export function describePayment(): PaymentSnapshot {
     return {
       provider: "stripe",
       status: "awaiting_integration",
-      note: "No card was charged. A Stripe key is on the server, but card checkout is not connected yet.",
+      note: "No card was charged. This is a saved order request. A Stripe key is on the server, but card checkout is not connected yet.",
     };
   }
   if (process.env.SHOPIFY_STORE_DOMAIN && process.env.SHOPIFY_ADMIN_TOKEN) {
     return {
       provider: "shopify",
       status: "awaiting_integration",
-      note: "No card was charged. Shopify credentials are on the server, but checkout is not connected yet.",
+      note: "No card was charged. This is a saved order request. Shopify credentials are on the server, but checkout is not connected yet.",
     };
   }
   return {
     provider: "none",
     status: "not_collected",
-    note: "No card was charged. This order is a saved summary until payments are connected.",
+    note: "No card was charged. This is a saved order request until payments are connected.",
   };
 }

@@ -6,7 +6,7 @@ import type { ProductSummary } from "@/lib/types";
 export function ProductCard({ product }: { product: ProductSummary }) {
   return (
     <Link href={`/shop/${product.slug}`} className="group block">
-      <div className="flex aspect-[4/5] items-center justify-center border border-white/10 bg-[#101010]">
+      <div className="flex aspect-[4/5] items-center justify-center overflow-hidden border border-white/10 bg-[#2a2a2a]">
         <img
           src={product.image}
           alt={product.name}

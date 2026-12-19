@@ -3,9 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import bcrypt from "bcryptjs";
 import Database from "better-sqlite3";
-import { DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD } from "./demo";
 import { variantLabel } from "./format";
 import type {
   CartLine,
@@ -24,6 +22,8 @@ import type {
   RsvpStatus,
   SavedRsvp,
 } from "./types";
+
+const RETIRED_DEMO_EMAIL = "shopper@overtake.test";
 
 export class StoreError extends Error {
   status: number;
@@ -65,6 +65,9 @@ export function getDb() {
   db.pragma("busy_timeout = 3000");
   migrate(db);
   seedIfEmpty(db);
+  refreshSampleEvents(db);
+  retireDemoShopper(db);
+  db.prepare(`UPDATE products SET source_url = REPLACE(source_url, '™', '%E2%84%A2') WHERE instr(source_url, '™') > 0`).run();
   globalDb.__otiDb = db;
   return db;
 }
@@ -253,15 +256,49 @@ function seedIfEmpty(db: Database.Database) {
         event.isSample ? 1 : 0,
       );
     }
-    const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
-    db.prepare(`INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)`).run(
-      DEMO_NAME,
-      DEMO_EMAIL,
-      hash,
-      now(),
-    );
   });
   seed();
+}
+
+function refreshSampleEvents(db: Database.Database) {
+  const events = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "events.json"), "utf8")) as CatalogEvent[];
+  const update = db.prepare(
+    `UPDATE events
+     SET title = ?, summary = ?, description = ?, starts_at = ?, ends_at = ?, location_name = ?, location_detail = ?, flyer = ?, is_sample = ?
+     WHERE slug = ?`,
+  );
+  const sync = db.transaction(() => {
+    for (const event of events) {
+      update.run(
+        event.title,
+        event.summary,
+        event.description,
+        event.startsAt,
+        event.endsAt,
+        event.locationName,
+        event.locationDetail,
+        event.flyer,
+        event.isSample ? 1 : 0,
+        event.slug,
+      );
+    }
+  });
+  sync();
+}
+
+function retireDemoShopper(db: Database.Database) {
+  const user = one<{ id: number }>(db, `SELECT id FROM users WHERE email = ?`, [RETIRED_DEMO_EMAIL]);
+  if (!user) return;
+  const wipe = db.transaction(() => {
+    db.prepare(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)`).run(user.id);
+    db.prepare(`DELETE FROM orders WHERE user_id = ?`).run(user.id);
+    db.prepare(`DELETE FROM rsvps WHERE user_id = ?`).run(user.id);
+    db.prepare(`DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)`).run(user.id);
+    db.prepare(`DELETE FROM carts WHERE user_id = ?`).run(user.id);
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(user.id);
+    db.prepare(`DELETE FROM users WHERE id = ?`).run(user.id);
+  });
+  wipe();
 }
 
 type ProductRow = {

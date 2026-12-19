@@ -26,6 +26,7 @@ export function eventParts(iso: string) {
     weekday: pacificPart(iso, { weekday: "short" }).toUpperCase(),
     month: pacificPart(iso, { month: "short" }).toUpperCase(),
     day: pacificPart(iso, { day: "numeric" }),
+    year: pacificPart(iso, { year: "numeric" }),
     time: pacificPart(iso, { hour: "numeric", minute: "2-digit" }),
     full: pacificPart(iso, {
       weekday: "short",
@@ -42,7 +43,7 @@ export function eventParts(iso: string) {
 export function paymentLabel(status: string) {
   switch (status) {
     case "not_collected":
-      return "No payment collected";
+      return "Order request · no charge";
     case "awaiting_integration":
       return "Payment connection still needs a developer step";
     case "awaiting_payment":

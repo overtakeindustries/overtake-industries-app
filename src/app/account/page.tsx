@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/LogoutButton";
-import { DEMO_EMAIL } from "@/lib/demo";
 import { listOrders, listUserRsvps } from "@/lib/db";
 import { eventParts, money, orderDate, paymentLabel } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
@@ -20,14 +19,11 @@ export default async function AccountPage() {
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Account</p>
       <h1 className="text-4xl font-extrabold">{user.name}</h1>
       <p className="mt-1 text-sm text-white/60">{user.email}</p>
-      {user.email === DEMO_EMAIL ? (
-        <p className="mt-3 max-w-xl text-sm text-white/70">You’re on the sample shopper account. It exists so the app can be tried without a real signup.</p>
-      ) : null}
 
       <section className="mt-10">
         <h2 className="text-2xl font-extrabold">Saved RSVPs</h2>
         {rsvps.length === 0 ? (
-          <p className="mt-3 text-sm text-white/65">You haven’t saved an event yet. Sample listings are on the events page.</p>
+          <p className="mt-3 text-sm text-white/65">You haven’t saved an event yet. Sample listings are on the events page. They are not real dates.</p>
         ) : (
           <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
             {rsvps.map((rsvp) => {
@@ -38,7 +34,7 @@ export default async function AccountPage() {
                     <Link href={`/events/${rsvp.event.slug}`} className="font-bold">{rsvp.event.title}</Link>
                     <p className="text-sm text-white/60">{when.full}</p>
                   </div>
-                  <span className="sample-badge">{rsvp.status === "going" ? "Going" : "Interested"}</span>
+                  <span className="border border-white/20 px-2 py-1 text-xs font-extrabold uppercase tracking-[0.12em]">{rsvp.status === "going" ? "Going" : "Interested"}</span>
                 </li>
               );
             })}
@@ -49,7 +45,7 @@ export default async function AccountPage() {
       <section className="mt-10">
         <h2 className="text-2xl font-extrabold">Orders</h2>
         {orders.length === 0 ? (
-          <p className="mt-3 text-sm text-white/65">No orders yet. When you check out, they’ll show up here. Nothing is charged in this version.</p>
+          <p className="mt-3 text-sm text-white/65">No order requests yet. Checkout in this app saves a summary and does not charge a card.</p>
         ) : (
           <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
             {orders.map((order) => (

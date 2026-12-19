@@ -1,28 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckoutForm } from "@/components/CheckoutForm";
+import { OrderRequestNote } from "@/components/OrderRequestNote";
 import { money, variantLabel } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
 
-export const metadata: Metadata = { title: "Checkout" };
+export const metadata: Metadata = { title: "Order request" };
 
 export default async function CheckoutPage() {
   const { user, cart } = await getViewer();
   return (
     <div className="mx-auto max-w-6xl px-5 py-8">
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Checkout</p>
-      <h1 className="text-4xl font-extrabold">Place order</h1>
+      <h1 className="text-4xl font-extrabold">Request order</h1>
+      <div className="mt-4 max-w-2xl">
+        <OrderRequestNote compact />
+      </div>
       {cart.items.length === 0 ? (
         <div className="mt-8 max-w-md">
-          <p>Nothing in the bag to check out.</p>
+          <p>Nothing in the bag to request.</p>
           <Link href="/shop" className="btn btn-primary mt-5">Shop OTI gear</Link>
         </div>
       ) : !user ? (
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
           <div className="border border-white/10 p-5">
-            <h2 className="text-xl font-extrabold">Log in to finish</h2>
+            <h2 className="text-xl font-extrabold">Log in to save this request</h2>
             <p className="mt-2 text-sm leading-relaxed text-white/70">
-              An account keeps this order in your history. Your bag stays saved and moves over when you log in or sign up.
+              An account keeps this order request in your history. Your bag stays saved and moves over when you log in or sign up.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link href="/login?next=/checkout" className="btn btn-primary">Log in</Link>

@@ -21,11 +21,15 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Merch</p>
         <h1 className="text-4xl font-extrabold">Shop</h1>
         <p className="mt-2 max-w-xl text-sm text-white/65">
-          Names, prices, and photos are from the public Overtake Industries shop. Checkout in this app does not charge a card.
+          A selection of names, prices, and photos from the public Overtake Industries shop. Checkout here saves an order request and does not charge a card.{" "}
+          <a href="https://overtakeindustries.store" className="font-bold text-white underline" target="_blank" rel="noreferrer">
+            Buy on the live shop
+          </a>
+          .
         </p>
       </div>
       <div className="sticky top-[var(--header-h)] z-30 border-b border-white/10 bg-ink/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-5 py-3">
+        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-5 py-3 pr-8">
           <Link href="/shop" className={`pill ${!category ? "pill-on" : ""}`} aria-current={!category ? "page" : undefined}>
             All {all.length}
           </Link>

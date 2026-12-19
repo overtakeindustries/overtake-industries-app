@@ -153,6 +153,8 @@ async function main() {
   const confirmation = await guest.fetch(`/orders/${order.publicId}`);
   const confirmationHtml = await confirmation.text();
   assert.match(confirmationHtml, /No card was charged/);
+  assert.match(confirmationHtml, /Order request saved/);
+  assert.match(confirmationHtml, /overtakeindustries\.store/);
   assert.match(confirmationHtml, /OTI Blackline Tee/);
   assert.match(confirmationHtml, new RegExp(order.publicId));
 
@@ -172,9 +174,20 @@ async function main() {
   const badLogin = await guest.fetch("/api/auth/login", json({ email, password: "wrong-password" }));
   assert.equal(badLogin.status, 401);
 
-  const demo = new Jar();
-  const demoLogin = await demo.fetch("/api/auth/login", json({ email: "shopper@overtake.test", password: "overtake-demo" }));
-  assert.equal(demoLogin.status, 200);
+  const loginHtml = await (await fetch(`${base}/login`)).text();
+  assert.doesNotMatch(loginHtml, /shopper@overtake\.test/);
+  assert.doesNotMatch(loginHtml, /overtake-demo/);
+  assert.doesNotMatch(loginHtml, /Sample shopper/);
+  assert.doesNotMatch(loginHtml, /Fill sample login/);
+
+  const retired = new Jar();
+  const retiredLogin = await retired.fetch("/api/auth/login", json({ email: "shopper@overtake.test", password: "overtake-demo" }));
+  assert.equal(retiredLogin.status, 401);
+
+  const checkoutPage = await guest.fetch("/checkout");
+  const checkoutHtml = await checkoutPage.text();
+  assert.match(checkoutHtml, /order request/i);
+  assert.match(checkoutHtml, /overtakeindustries\.store/);
 
   console.log("smoke ok", { email, order: order.publicId, price: blackline.price_cents });
 }
