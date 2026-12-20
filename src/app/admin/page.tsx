@@ -17,7 +17,7 @@ export default async function AdminPage() {
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Admin</p>
       <h1 className="text-4xl font-extrabold">Events manager</h1>
       <p className="mt-2 text-sm leading-relaxed text-white/65">
-        Create, edit, or delete meets from your phone. RSVP counts update as people tap Going or Interested.
+        Create, edit, or delete meets from your phone. Open Attendees on an event to see who RSVP&apos;d, including name, email, status, and time.
       </p>
       <AdminEvents initialEvents={events} />
     </div>
