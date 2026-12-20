@@ -15,6 +15,7 @@ import {
   type SqlParam,
 } from "./sql";
 import type {
+  AdminAttendee,
   AdminEvent,
   CartLine,
   CartSnapshot,
@@ -60,6 +61,15 @@ function num(value: unknown, fallback = 0) {
 
 function flag(value: unknown) {
   return num(value) === 1;
+}
+
+function asIso(value: unknown) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString();
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  const parsed = new Date(text);
+  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  return text;
 }
 
 const SQLITE_SCHEMA = `
@@ -964,6 +974,33 @@ function eventParams(input: EventInput, slug: string): SqlParam[] {
     input.isSample ? 1 : 0,
     input.featured ? 1 : 0,
   ];
+}
+
+export async function listEventAttendees(eventId: number): Promise<AdminAttendee[]> {
+  const sql = await getDb();
+  const event = await sql.one<{ id: number | string }>(`SELECT id FROM events WHERE id = ?`, [eventId]);
+  if (!event) throw new StoreError(404, "That event could not be found.");
+  const rows = await sql.all<{
+    user_id: number | string;
+    name: string;
+    email: string;
+    status: RsvpStatus;
+    created_at: string | Date;
+  }>(
+    `SELECT u.id AS user_id, u.name, u.email, r.status, r.created_at
+     FROM rsvps r
+     JOIN users u ON u.id = r.user_id
+     WHERE r.event_id = ?
+     ORDER BY CASE r.status WHEN 'going' THEN 0 ELSE 1 END, r.created_at ASC, u.name ASC`,
+    [eventId],
+  );
+  return rows.map((row) => ({
+    userId: num(row.user_id),
+    name: row.name,
+    email: row.email,
+    status: row.status,
+    rsvpedAt: asIso(row.created_at),
+  }));
 }
 
 export async function listAdminEvents(): Promise<AdminEvent[]> {

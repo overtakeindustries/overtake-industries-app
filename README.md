@@ -32,7 +32,7 @@ Optional, after you are ready to keep accounts and events across restarts:
 
 The free Render disk is temporary. Until `DATABASE_URL` is set, accounts, bags, RSVPs, and order requests reset when the service restarts. Products and sample events seed again automatically.
 
-Admin events: log in with the admin email, open Account, then tap Admin. `/admin` can create, edit, and delete events and shows Going / Interested counts.
+Admin events: log in with the admin email, open Account, then tap Admin. `/admin` can create, edit, and delete events, shows Going / Interested counts, and can open each event’s attendee list (name, email, RSVP status, and time). Attendee details stay on the admin page and the admin attendees API.
 
 Privacy Policy: `/privacy`. Terms of Service: `/terms`. Both are linked in the site footer. Use `/privacy` as the App Store privacy policy URL.
 

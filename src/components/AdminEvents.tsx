@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { eventParts, isoToPacificInputs } from "@/lib/format";
-import type { AdminEvent } from "@/lib/types";
+import { eventParts, isoToPacificInputs, rsvpWhen } from "@/lib/format";
+import type { AdminAttendee, AdminEvent } from "@/lib/types";
 
 type FormState = {
   title: string;
@@ -63,6 +63,57 @@ async function readFileAsDataUrl(file: File) {
   });
 }
 
+function AttendeeGroup({ title, attendees }: { title: string; attendees: AdminAttendee[] }) {
+  return (
+    <div>
+      <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/50">
+        {title} {attendees.length}
+      </p>
+      {attendees.length === 0 ? (
+        <p className="mt-2 text-sm text-white/55">No one in this group yet.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-white/10 border-y border-white/10">
+          {attendees.map((attendee) => (
+            <li key={`${attendee.userId}-${attendee.status}`} className="py-3">
+              <p className="font-bold leading-tight">{attendee.name}</p>
+              <p className="mt-1 break-all text-sm text-white/70">{attendee.email}</p>
+              <p className="mt-1 text-xs font-extrabold uppercase tracking-[0.12em] text-white/45">
+                {attendee.status === "going" ? "Going" : "Interested"}
+              </p>
+              <p className="mt-1 text-sm text-white/55">{rsvpWhen(attendee.rsvpedAt)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function EventAttendees({
+  attendees,
+  loading,
+  error,
+}: {
+  attendees: AdminAttendee[] | null;
+  loading: boolean;
+  error: string;
+}) {
+  if (loading) return <p className="mt-3 text-sm text-white/65">Loading attendees…</p>;
+  if (error) return <p className="mt-3 text-sm text-accent">{error}</p>;
+  if (!attendees) return null;
+  if (attendees.length === 0) {
+    return <p className="mt-3 text-sm text-white/65">No one has RSVP&apos;d yet.</p>;
+  }
+  const going = attendees.filter((attendee) => attendee.status === "going");
+  const interested = attendees.filter((attendee) => attendee.status === "interested");
+  return (
+    <div className="mt-3 space-y-4">
+      <AttendeeGroup title="Going" attendees={going} />
+      <AttendeeGroup title="Interested" attendees={interested} />
+    </div>
+  );
+}
+
 export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) {
   const [events, setEvents] = useState(initialEvents);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -72,6 +123,10 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [openAttendeesId, setOpenAttendeesId] = useState<number | null>(null);
+  const [attendeesByEvent, setAttendeesByEvent] = useState<Record<number, AdminAttendee[]>>({});
+  const [attendeeLoadingId, setAttendeeLoadingId] = useState<number | null>(null);
+  const [attendeeError, setAttendeeError] = useState("");
 
   const editing = useMemo(() => events.find((event) => event.id === editingId) ?? null, [editingId, events]);
   const preview = flyerData || form.flyer || editing?.flyer || "";
@@ -132,6 +187,27 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
     }
   }
 
+  async function toggleAttendees(eventId: number) {
+    if (openAttendeesId === eventId) {
+      setOpenAttendeesId(null);
+      setAttendeeError("");
+      return;
+    }
+    setOpenAttendeesId(eventId);
+    setAttendeeLoadingId(eventId);
+    setAttendeeError("");
+    try {
+      const response = await fetch(`/api/admin/events/${eventId}/attendees`);
+      const data = (await response.json()) as { attendees?: AdminAttendee[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load attendees.");
+      setAttendeesByEvent((current) => ({ ...current, [eventId]: data.attendees ?? [] }));
+    } catch (loadError) {
+      setAttendeeError(loadError instanceof Error ? loadError.message : "Could not load attendees.");
+    } finally {
+      setAttendeeLoadingId(null);
+    }
+  }
+
   async function remove(id: number) {
     setPending(true);
     setError("");
@@ -142,6 +218,7 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
       if (!response.ok) throw new Error(data.error || "Could not delete that event.");
       await refresh();
       if (editingId === id) startCreate();
+      if (openAttendeesId === id) setOpenAttendeesId(null);
       setConfirmId(null);
       setNotice("Event deleted.");
     } catch (deleteError) {
@@ -275,6 +352,24 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
                       </p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-full mt-4"
+                    aria-expanded={openAttendeesId === event.id}
+                    aria-controls={`event-attendees-${event.id}`}
+                    onClick={() => toggleAttendees(event.id)}
+                  >
+                    {openAttendeesId === event.id ? "Hide attendees" : "Attendees"}
+                  </button>
+                  {openAttendeesId === event.id ? (
+                    <div id={`event-attendees-${event.id}`} className="mt-3 border border-white/10 bg-[#0d0d0d] p-3">
+                      <EventAttendees
+                        attendees={attendeesByEvent[event.id] ?? null}
+                        loading={attendeeLoadingId === event.id}
+                        error={attendeeLoadingId === event.id ? "" : attendeeError}
+                      />
+                    </div>
+                  ) : null}
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <button type="button" className="btn btn-ghost" onClick={() => startEdit(event)}>
                       Edit

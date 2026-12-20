@@ -87,6 +87,14 @@ export type EventInput = {
 
 export type RsvpStatus = "going" | "interested";
 
+export type AdminAttendee = {
+  userId: number;
+  name: string;
+  email: string;
+  status: RsvpStatus;
+  rsvpedAt: string;
+};
+
 export type SavedRsvp = {
   status: RsvpStatus;
   event: EventItem;

@@ -53,6 +53,19 @@ function sampleEvent() {
   return row;
 }
 
+function sampleEvents() {
+  const db = new Database("data/oti.db", { readonly: true });
+  const rows = db.prepare("SELECT id, slug, title FROM events WHERE is_sample = 1 ORDER BY starts_at ASC").all();
+  db.close();
+  assert.ok(rows.length >= 2, "need at least two sample events");
+  return rows;
+}
+
+function adminEmail() {
+  const fromEnv = process.env.SMOKE_ADMIN_EMAIL || process.env.ADMIN_EMAILS?.split(",")[0];
+  return (fromEnv || "overtakeindustry@gmail.com").trim().toLowerCase();
+}
+
 async function waitForServer() {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     try {
@@ -188,6 +201,91 @@ async function main() {
   const checkoutHtml = await checkoutPage.text();
   assert.match(checkoutHtml, /order request/i);
   assert.match(checkoutHtml, /overtakeindustries\.store/);
+
+  const [meetWithRsvp, emptyMeet] = sampleEvents();
+  const attendeesPath = `/api/admin/events/${meetWithRsvp.id}/attendees`;
+
+  const anonymousAttendees = await fetch(`${base}${attendeesPath}`);
+  assert.equal(anonymousAttendees.status, 401);
+  const anonymousAttendeesBody = await anonymousAttendees.json();
+  assert.equal(anonymousAttendeesBody.attendees, undefined);
+  assert.doesNotMatch(JSON.stringify(anonymousAttendeesBody), new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+
+  const shopperAttendees = await guest.fetch(attendeesPath);
+  assert.equal(shopperAttendees.status, 403);
+  const shopperAttendeesBody = await shopperAttendees.json();
+  assert.equal(shopperAttendeesBody.attendees, undefined);
+
+  const shopperAdmin = await guest.fetch("/admin");
+  assert.equal(shopperAdmin.status, 403);
+
+  const publicEvents = await fetch(`${base}/events`);
+  const publicEventsHtml = await publicEvents.text();
+  assert.doesNotMatch(publicEventsHtml, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.doesNotMatch(publicEventsHtml, /Test Driver/);
+
+  const publicEvent = await fetch(`${base}/events/${meetWithRsvp.slug}`);
+  const publicEventHtml = await publicEvent.text();
+  assert.doesNotMatch(publicEventHtml, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+
+  const admin = new Jar();
+  const adminLoginEmail = adminEmail();
+  const adminPassword = "admin-smoke-1";
+  const adminSignup = await admin.fetch("/api/auth/signup", json({ name: "OTI Admin", email: adminLoginEmail, password: adminPassword }));
+  if (adminSignup.status === 409) {
+    const adminLogin = await admin.fetch("/api/auth/login", json({ email: adminLoginEmail, password: adminPassword }));
+    assert.equal(adminLogin.status, 200, await adminLogin.clone().text());
+  } else {
+    assert.equal(adminSignup.status, 200, await adminSignup.clone().text());
+  }
+
+  const adminPage = await admin.fetch("/admin");
+  assert.equal(adminPage.status, 200);
+  const adminHtml = await adminPage.text();
+  assert.match(adminHtml, /Events manager/);
+  assert.match(adminHtml, /Attendees/);
+  assert.doesNotMatch(adminHtml, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+
+  const interestedList = await admin.fetch(attendeesPath);
+  assert.equal(interestedList.status, 200, await interestedList.clone().text());
+  const interestedBody = await interestedList.json();
+  assert.equal(interestedBody.attendees.length, 1);
+  assert.equal(interestedBody.attendees[0].name, "Test Driver");
+  assert.equal(interestedBody.attendees[0].email, email);
+  assert.equal(interestedBody.attendees[0].status, "interested");
+  assert.ok(interestedBody.attendees[0].rsvpedAt, "RSVP timestamp is present");
+  assert.ok(!Number.isNaN(new Date(interestedBody.attendees[0].rsvpedAt).getTime()), "RSVP timestamp parses");
+
+  const goingGuest = new Jar();
+  const goingEmail = `going${stamp}@overtake.test`;
+  const goingSignup = await goingGuest.fetch("/api/auth/signup", json({ name: "Going Driver", email: goingEmail, password: "wide-open-1" }));
+  assert.equal(goingSignup.status, 200, await goingSignup.clone().text());
+  const goingRsvp = await goingGuest.fetch("/api/rsvp", json({ eventId: meetWithRsvp.id, status: "going" }));
+  assert.equal(goingRsvp.status, 200, await goingRsvp.clone().text());
+
+  const mixedList = await admin.fetch(attendeesPath);
+  assert.equal(mixedList.status, 200, await mixedList.clone().text());
+  const mixedBody = await mixedList.json();
+  assert.equal(mixedBody.attendees.length, 2);
+  assert.equal(mixedBody.attendees[0].status, "going");
+  assert.equal(mixedBody.attendees[0].name, "Going Driver");
+  assert.equal(mixedBody.attendees[0].email, goingEmail);
+  assert.equal(mixedBody.attendees[1].status, "interested");
+  assert.equal(mixedBody.attendees[1].email, email);
+
+  const emptyList = await admin.fetch(`/api/admin/events/${emptyMeet.id}/attendees`);
+  assert.equal(emptyList.status, 200, await emptyList.clone().text());
+  const emptyBody = await emptyList.json();
+  assert.deepEqual(emptyBody.attendees, []);
+
+  const missingList = await admin.fetch("/api/admin/events/999999/attendees");
+  assert.equal(missingList.status, 404);
+
+  const adminEvents = await admin.fetch("/api/admin/events");
+  assert.equal(adminEvents.status, 200);
+  const adminEventsBody = await adminEvents.json();
+  assert.doesNotMatch(JSON.stringify(adminEventsBody), new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.doesNotMatch(JSON.stringify(adminEventsBody), /Going Driver/);
 
   console.log("smoke ok", { email, order: order.publicId, price: blackline.price_cents });
 }
