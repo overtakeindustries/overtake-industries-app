@@ -3,17 +3,21 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/LogoutButton";
 import { isAdminEmail } from "@/lib/admin";
-import { listEvents, listOrders, listUserRsvps } from "@/lib/db";
+import { listOrders, listUserRsvps } from "@/lib/db";
 import { eventParts, money, orderDate, paymentLabel } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Your account" };
+export const metadata: Metadata = pageMetadata({
+  title: "Your account",
+  description: "Manage your Overtake Industries account, saved RSVPs, and order requests.",
+  path: "/account",
+});
 
 export default async function AccountPage() {
   const { user } = await getViewer();
   if (!user) redirect("/login?next=/account");
-  const [orders, rsvps, events] = await Promise.all([listOrders(user.id), listUserRsvps(user.id), listEvents()]);
-  const hasSamples = events.some((event) => event.isSample);
+  const [orders, rsvps] = await Promise.all([listOrders(user.id), listUserRsvps(user.id)]);
   const admin = isAdminEmail(user.email);
 
   return (
@@ -33,9 +37,7 @@ export default async function AccountPage() {
         <h2 className="text-2xl font-extrabold">Saved RSVPs</h2>
         {rsvps.length === 0 ? (
           <p className="mt-3 text-sm text-white/65">
-            {hasSamples
-              ? "You haven’t saved an event yet. Sample listings are on the events page. They are not real dates."
-              : "You haven’t saved an event yet. Open the events page to RSVP."}
+            You haven’t saved an event yet. Open the events page to RSVP when an official meet is published.
           </p>
         ) : (
           <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">

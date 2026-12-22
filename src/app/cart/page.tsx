@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CartEditor } from "@/components/CartEditor";
 import { getViewer } from "@/lib/identity";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Bag" };
+export const metadata: Metadata = pageMetadata({
+  title: "Bag",
+  description: "Review the Overtake Industries merch saved in your bag.",
+  path: "/cart",
+});
 
 export default async function CartPage() {
   const { user, cart } = await getViewer();

@@ -4,11 +4,24 @@ import { notFound } from "next/navigation";
 import { AddToCart } from "@/components/AddToCart";
 import { categoryLabel } from "@/lib/categories";
 import { getProductBySlug } from "@/lib/db";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  return { title: product?.name ?? "Shop" };
+  if (!product) {
+    return pageMetadata({
+      title: "Shop",
+      description: "Shop Overtake Industries streetwear and automotive lifestyle gear.",
+      path: `/shop/${slug}`,
+    });
+  }
+  return pageMetadata({
+    title: product.name,
+    description: product.description.split(" • ")[0] || `${product.name} from Overtake Industries.`,
+    path: `/shop/${product.slug}`,
+    image: product.image,
+  });
 }
 
 function Description({ text }: { text: string }) {

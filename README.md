@@ -1,6 +1,6 @@
 # Overtake Industries
 
-Mobile-first shop and events app for Overtake Industries LLC. Shoppers can browse merch, save a bag, create an account, RSVP to sample events, and save an order request. No card is charged.
+Mobile-first shop and events app for Overtake Industries LLC. Shoppers can browse merch, save a bag, create an account, RSVP to published events, sign up for event notifications, and save an order request. No card is charged.
 
 ## Run it
 
@@ -12,7 +12,7 @@ npm start
 
 Open http://localhost:3000.
 
-`npm start` listens on `0.0.0.0` and uses the `PORT` environment variable when a host such as Render sets it. On a fresh start the app creates the database tables and seeds the 23 shop products and 3 sample events if those tables are empty.
+`npm start` listens on `0.0.0.0` and uses the `PORT` environment variable when a host such as Render sets it. On a fresh start the app creates the database tables and seeds the 23 shop products if that table is empty. Sample events are not seeded.
 
 If `DATABASE_URL` is set, the app uses Postgres. If it is not set, the app keeps using SQLite at `data/oti.db`.
 
@@ -27,16 +27,18 @@ Use a Node web service with:
 
 Optional, after you are ready to keep accounts and events across restarts:
 
-- `DATABASE_URL` — Supabase or other Postgres connection string. Use the direct connection or the session pooler. The app creates tables and seeds products/events on first request.
+- `DATABASE_URL` — Supabase or other Postgres connection string. Use the direct connection or the session pooler. The app creates tables and seeds products on first request.
 - `ADMIN_EMAILS` — comma-separated admin emails. Defaults to `overtakeindustry@gmail.com`.
 - `RESEND_API_KEY` — Resend API key for 3-day Interested reminder emails. Leave blank to keep sending off.
 - `EMAIL_FROM` — From address for those emails. Defaults to `Overtake Industries <overtakeindustry@gmail.com>`.
 - `CRON_SECRET` — shared secret for `POST /api/cron/event-reminders`. Also signs the one-click Going and Unsubscribe links.
-- `APP_BASE_URL` — public site URL used in reminder links, for example `https://overtake-industries-app.onrender.com`.
+- `APP_BASE_URL` — public site URL used in reminder links, sitemap, and robots, for example `https://overtake-industries-app.onrender.com`.
 
-The free Render disk is temporary. Until `DATABASE_URL` is set, accounts, bags, RSVPs, and order requests reset when the service restarts. Products and sample events seed again automatically.
+The free Render disk is temporary. Until `DATABASE_URL` is set, accounts, bags, RSVPs, notification emails, and order requests reset when the service restarts. Products seed again automatically.
 
-Admin events: log in with the admin email, open Account, then tap Admin. `/admin` can create, edit, and delete events, shows Going / Interested counts, and can open each event’s attendee list (name, email, RSVP status, and time). Attendee details stay on the admin page and the admin attendees API.
+Admin events: log in with the admin email, open Account, then tap Admin. `/admin` can create, edit, and delete events, shows Going / Interested counts, and can open each event’s attendee list (name, email, RSVP status, and time). Attendee details stay on the admin page and the admin attendees API. Sample listings can still be created in `/admin` for private testing; they stay hidden from public pages.
+
+Event notifications: the public site collects emails through Get Event Notifications. `/admin` shows the subscriber count and list, and can remove an address.
 
 Event reminders: `/admin` also shows whether Resend is configured, how many Interested RSVPs are due in the next 72 hours, and how many already got a reminder. Gregory can preview the due count or send reminders from that panel. Sample listings are skipped. Each Interested RSVP gets at most one reminder. The email asks if they are still pulling up, with a signed **Yes, I'm Going** link and a signed unsubscribe link.
 
@@ -59,9 +61,9 @@ To wipe the local SQLite file, orders, accounts, and start over:
 npm run db:reset
 ```
 
-Restart the app after that. Products and sample events load again automatically. Postgres data is not touched by `db:reset`.
+Restart the app after that. Products load again automatically. Postgres data is not touched by `db:reset`.
 
-## What’s real, and what is a sample
+## What’s real
 
 Real, pulled from the public shop at [overtakeindustries.store](https://overtakeindustries.store):
 
@@ -73,10 +75,9 @@ Real, pulled from the public shop at [overtakeindustries.store](https://overtake
 
 The company site [overtake-industries.com](https://overtake-industries.com) currently returns an expired Squarespace page, so this app does not link visitors there. Colors were not published on that site. This app uses a black field (close to the shop’s dark theme) and a royal blue accent (`#4169E1`) with a brighter blue (`#8EAAFF`) for labels and links on the dark background. Body type is Assistant, the same font as the Shopify theme. Buttons are square, matching that theme.
 
-Sample, and labeled that way in the app:
+Checkout in this app saves an order request and stops. It does not take payment or ship merch. Live purchases go through [overtakeindustries.store](https://overtakeindustries.store). Shopify checkout integration is a later phase.
 
-- All three events, flyers, dates, and addresses. They are not real OTI events.
-- Checkout. It saves an order request and stops. It does not take payment or ship merch. Live purchases go through [overtakeindustries.store](https://overtakeindustries.store).
+When no official upcoming event is published, Home and Events show **THE NEXT EXPERIENCE IS LOADING.** and a Get Event Notifications signup.
 
 ## Payments later
 

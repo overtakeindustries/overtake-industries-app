@@ -312,7 +312,16 @@ async function runConfigured() {
     await rsvp(goingDriver, dueEvent.id, "going");
     await rsvp(laterDriver, laterEvent.id, "interested");
     await rsvp(pastDriver, pastEvent.id, "interested");
-    await rsvp(sampleDriver, sampleEvent.id, "interested");
+    const sampleRsvp = await sampleDriver.fetch("/api/rsvp", json({ eventId: sampleEvent.id, status: "interested" }));
+    assert.equal(sampleRsvp.status, 404);
+    withDb(dataDir, (db) => {
+      const user = db.prepare(`SELECT id FROM users WHERE email = ?`).get(`sample${stamp}@overtake.test`);
+      db.prepare(`INSERT INTO rsvps (user_id, event_id, status, created_at) VALUES (?, ?, 'interested', ?)`).run(
+        user.id,
+        sampleEvent.id,
+        new Date().toISOString(),
+      );
+    });
 
     const dry = await cron("?dryRun=1");
     const dryBody = await dry.json();

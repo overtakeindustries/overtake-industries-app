@@ -45,20 +45,25 @@ function variantId(slug, preference) {
   return rows.find((row) => row.size === preference.size && row.color === (preference.color ?? null)) ?? rows[0];
 }
 
-function sampleEvent() {
+function publicEvents() {
   const db = new Database("data/oti.db", { readonly: true });
-  const row = db.prepare("SELECT id, slug, title FROM events WHERE is_sample = 1 ORDER BY starts_at ASC").get();
+  const rows = db.prepare("SELECT id, slug, title FROM events WHERE is_sample = 0 ORDER BY starts_at ASC").all();
   db.close();
-  assert.ok(row, "missing a sample event");
-  return row;
+  return rows;
 }
 
-function sampleEvents() {
+function sampleCount() {
   const db = new Database("data/oti.db", { readonly: true });
-  const rows = db.prepare("SELECT id, slug, title FROM events WHERE is_sample = 1 ORDER BY starts_at ASC").all();
+  const row = db.prepare("SELECT COUNT(*) AS n FROM events WHERE is_sample = 1 OR slug LIKE 'sample-%'").get();
   db.close();
-  assert.ok(rows.length >= 2, "need at least two sample events");
-  return rows;
+  return Number(row.n);
+}
+
+function subscriberCount() {
+  const db = new Database("data/oti.db", { readonly: true });
+  const row = db.prepare("SELECT COUNT(*) AS n FROM event_notification_subscribers").get();
+  db.close();
+  return Number(row.n);
 }
 
 function adminEmail() {
@@ -83,13 +88,30 @@ async function main() {
   await waitForServer();
   const stamp = Date.now();
   const email = `driver${stamp}@overtake.test`;
+  const notifyEmail = `notify${stamp}@overtake.test`;
 
+  assert.equal(sampleCount(), 0, "seeded sample events should be removed from the database");
+
+  const upcomingPublic = publicEvents();
   const home = await fetch(`${base}/`);
   assert.equal(home.status, 200);
   const homeHtml = await home.text();
+  assert.match(homeHtml, /Overtake Industries \| Automotive Lifestyle, Streetwear &amp; Events|Overtake Industries \| Automotive Lifestyle, Streetwear & Events/);
   assert.match(homeHtml, /Fuel the movement/);
+  assert.match(homeHtml, /Automotive culture\. Exclusive experiences\. Signature streetwear\. Built for those who refuse to blend in\./);
+  assert.match(homeHtml, /Shop OTI gear/);
   assert.match(homeHtml, /OTI Blackline Tee/);
-  assert.match(homeHtml, /Sample listing|Next event|Featured event/);
+  assert.match(homeHtml, /Get Event Notifications/);
+  assert.match(homeHtml, /BUILT IN THE HIGH DESERT\./);
+  assert.match(homeHtml, /Founded on May 1, 2025, in Victorville, California/);
+  assert.doesNotMatch(homeHtml, /Sample listing|Sample event|sample events|Placeholder address/i);
+  if (upcomingPublic.length === 0) {
+    assert.match(homeHtml, /Explore OTI/);
+    assert.match(homeHtml, /THE NEXT EXPERIENCE IS LOADING\./);
+    assert.match(homeHtml, /Our next event is in the works\. Stay connected for official announcements, exclusive access and upcoming experiences\./);
+  } else {
+    assert.match(homeHtml, /Upcoming events/);
+  }
 
   const shop = await fetch(`${base}/shop?category=headwear`);
   const shopHtml = await shop.text();
@@ -102,8 +124,41 @@ async function main() {
 
   const events = await fetch(`${base}/events`);
   const eventsHtml = await events.text();
-  assert.match(eventsHtml, /Sample listing/);
-  assert.match(eventsHtml, /not real Overtake Industries events/);
+  assert.doesNotMatch(eventsHtml, /Sample listing|not real Overtake Industries events|Placeholder address/i);
+  if (upcomingPublic.length === 0) {
+    assert.match(eventsHtml, /THE NEXT EXPERIENCE IS LOADING\./);
+    assert.match(eventsHtml, /Get Event Notifications/);
+  }
+
+  const retiredSample = await fetch(`${base}/events/sample-victorville-night-meet`);
+  assert.equal(retiredSample.status, 404);
+
+  const sitemap = await fetch(`${base}/sitemap.xml`);
+  assert.equal(sitemap.status, 200);
+  const sitemapXml = await sitemap.text();
+  assert.match(sitemapXml, /\/shop/);
+  assert.match(sitemapXml, /\/events/);
+  assert.doesNotMatch(sitemapXml, /sample-victorville-night-meet/);
+
+  const robots = await fetch(`${base}/robots.txt`);
+  assert.equal(robots.status, 200);
+  const robotsTxt = await robots.text();
+  assert.match(robotsTxt, /Sitemap:/);
+  assert.match(robotsTxt, /Disallow: \/admin/);
+
+  const badNotify = await fetch(`${base}/api/event-notifications`, json({ email: "not-an-email" }));
+  assert.equal(badNotify.status, 400);
+
+  const notify = await fetch(`${base}/api/event-notifications`, json({ email: notifyEmail }));
+  assert.equal(notify.status, 200, await notify.clone().text());
+  const notifyBody = await notify.json();
+  assert.equal(notifyBody.alreadySubscribed, false);
+  assert.ok(subscriberCount() >= 1);
+
+  const duplicate = await fetch(`${base}/api/event-notifications`, json({ email: notifyEmail.toUpperCase() }));
+  assert.equal(duplicate.status, 200, await duplicate.clone().text());
+  const duplicateBody = await duplicate.json();
+  assert.equal(duplicateBody.alreadySubscribed, true);
 
   const guest = new Jar();
   const blackline = variantId("oti-blackline-tee", { size: "M" });
@@ -130,17 +185,11 @@ async function main() {
 
   const account = await guest.fetch("/account");
   assert.equal(account.status, 200);
-  assert.match(await account.text(), /Test Driver/);
+  const accountHtml = await account.text();
+  assert.match(accountHtml, /Test Driver/);
+  assert.doesNotMatch(accountHtml, /Sample listings/);
 
-  const meet = sampleEvent();
-  const rsvp = await guest.fetch("/api/rsvp", json({ eventId: meet.id, status: "interested" }));
-  assert.equal(rsvp.status, 200, await rsvp.clone().text());
-  const accountAfter = await guest.fetch("/account");
-  const accountAfterHtml = await accountAfter.text();
-  assert.match(accountAfterHtml, new RegExp(meet.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.match(accountAfterHtml, /Interested/);
-
-  const loggedOutRsvp = await fetch(`${base}/api/rsvp`, json({ eventId: meet.id, status: "going" }));
+  const loggedOutRsvp = await fetch(`${base}/api/rsvp`, json({ eventId: 1, status: "going" }));
   assert.equal(loggedOutRsvp.status, 401);
 
   const checkout = await guest.fetch(
@@ -202,7 +251,99 @@ async function main() {
   assert.match(checkoutHtml, /order request/i);
   assert.match(checkoutHtml, /overtakeindustries\.store/);
 
-  const [meetWithRsvp, emptyMeet] = sampleEvents();
+  const shopperAdmin = await guest.fetch("/admin");
+  assert.equal(shopperAdmin.status, 403);
+
+  const anonymousSubscribers = await fetch(`${base}/api/admin/event-notifications`);
+  assert.equal(anonymousSubscribers.status, 401);
+
+  const admin = new Jar();
+  const adminLoginEmail = adminEmail();
+  const adminPassword = "admin-smoke-1";
+  const adminSignup = await admin.fetch("/api/auth/signup", json({ name: "OTI Admin", email: adminLoginEmail, password: adminPassword }));
+  if (adminSignup.status === 409) {
+    const adminLogin = await admin.fetch("/api/auth/login", json({ email: adminLoginEmail, password: adminPassword }));
+    assert.equal(adminLogin.status, 200, await adminLogin.clone().text());
+  } else {
+    assert.equal(adminSignup.status, 200, await adminSignup.clone().text());
+  }
+
+  const createdMeet = await admin.fetch(
+    "/api/admin/events",
+    json({
+      title: `Smoke Meet ${stamp}`,
+      description: "Official smoke-test listing used only to verify RSVP and attendee tools.",
+      locationName: "OTI Lot",
+      locationDetail: "Victorville, CA",
+      date: "2027-06-12",
+      time: "19:00",
+      flyer: "/brand/hero.jpg",
+      featured: true,
+      isSample: false,
+    }),
+  );
+  assert.equal(createdMeet.status, 200, await createdMeet.clone().text());
+  const createdMeetBody = await createdMeet.json();
+  const meetWithRsvp = createdMeetBody.event;
+
+  const createdEmpty = await admin.fetch(
+    "/api/admin/events",
+    json({
+      title: `Smoke Empty Meet ${stamp}`,
+      description: "Second official smoke-test listing with no RSVPs yet.",
+      locationName: "OTI Lot",
+      locationDetail: "Victorville, CA",
+      date: "2027-07-10",
+      time: "18:00",
+      flyer: "/brand/hero.jpg",
+      featured: false,
+      isSample: false,
+    }),
+  );
+  assert.equal(createdEmpty.status, 200, await createdEmpty.clone().text());
+  const emptyMeet = (await createdEmpty.json()).event;
+
+  const createdSample = await admin.fetch(
+    "/api/admin/events",
+    json({
+      title: `Admin Test Listing ${stamp}`,
+      description: "Private admin test listing that must stay off public pages.",
+      locationName: "Admin lot",
+      locationDetail: "Victorville, CA",
+      date: "2027-08-01",
+      time: "20:00",
+      flyer: "/brand/hero.jpg",
+      featured: false,
+      isSample: true,
+    }),
+  );
+  assert.equal(createdSample.status, 200, await createdSample.clone().text());
+  const sampleEvent = (await createdSample.json()).event;
+
+  const publicAfterPublish = await fetch(`${base}/`);
+  const publicAfterHtml = await publicAfterPublish.text();
+  assert.match(publicAfterHtml, /Upcoming events/);
+  assert.match(publicAfterHtml, new RegExp(meetWithRsvp.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.doesNotMatch(publicAfterHtml, new RegExp(sampleEvent.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+
+  const publicEventsPage = await fetch(`${base}/events`);
+  const publicEventsHtml = await publicEventsPage.text();
+  assert.match(publicEventsHtml, new RegExp(meetWithRsvp.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.doesNotMatch(publicEventsHtml, new RegExp(sampleEvent.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+
+  const hiddenSample = await fetch(`${base}/events/${sampleEvent.slug}`);
+  assert.equal(hiddenSample.status, 404);
+
+  const sampleRsvp = await guest.fetch("/api/rsvp", json({ eventId: sampleEvent.id, status: "interested" }));
+  assert.equal(sampleRsvp.status, 404);
+
+  const rsvp = await guest.fetch("/api/rsvp", json({ eventId: meetWithRsvp.id, status: "interested" }));
+  assert.equal(rsvp.status, 200, await rsvp.clone().text());
+  const accountAfter = await guest.fetch("/account");
+  const accountAfterHtml = await accountAfter.text();
+  assert.match(accountAfterHtml, new RegExp(meetWithRsvp.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(accountAfterHtml, /Interested/);
+
   const attendeesPath = `/api/admin/events/${meetWithRsvp.id}/attendees`;
 
   const anonymousAttendees = await fetch(`${base}${attendeesPath}`);
@@ -216,35 +357,24 @@ async function main() {
   const shopperAttendeesBody = await shopperAttendees.json();
   assert.equal(shopperAttendeesBody.attendees, undefined);
 
-  const shopperAdmin = await guest.fetch("/admin");
-  assert.equal(shopperAdmin.status, 403);
-
-  const publicEvents = await fetch(`${base}/events`);
-  const publicEventsHtml = await publicEvents.text();
-  assert.doesNotMatch(publicEventsHtml, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.doesNotMatch(publicEventsHtml, /Test Driver/);
-
   const publicEvent = await fetch(`${base}/events/${meetWithRsvp.slug}`);
   const publicEventHtml = await publicEvent.text();
   assert.doesNotMatch(publicEventHtml, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-
-  const admin = new Jar();
-  const adminLoginEmail = adminEmail();
-  const adminPassword = "admin-smoke-1";
-  const adminSignup = await admin.fetch("/api/auth/signup", json({ name: "OTI Admin", email: adminLoginEmail, password: adminPassword }));
-  if (adminSignup.status === 409) {
-    const adminLogin = await admin.fetch("/api/auth/login", json({ email: adminLoginEmail, password: adminPassword }));
-    assert.equal(adminLogin.status, 200, await adminLogin.clone().text());
-  } else {
-    assert.equal(adminSignup.status, 200, await adminSignup.clone().text());
-  }
 
   const adminPage = await admin.fetch("/admin");
   assert.equal(adminPage.status, 200);
   const adminHtml = await adminPage.text();
   assert.match(adminHtml, /Events manager/);
   assert.match(adminHtml, /Attendees/);
+  assert.match(adminHtml, /Subscriber list/);
+  assert.match(adminHtml, new RegExp(notifyEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.doesNotMatch(adminHtml, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+
+  const subscribersApi = await admin.fetch("/api/admin/event-notifications");
+  assert.equal(subscribersApi.status, 200, await subscribersApi.clone().text());
+  const subscribersBody = await subscribersApi.json();
+  assert.ok(subscribersBody.count >= 1);
+  assert.ok(subscribersBody.subscribers.some((row) => row.email === notifyEmail));
 
   const interestedList = await admin.fetch(attendeesPath);
   assert.equal(interestedList.status, 200, await interestedList.clone().text());
@@ -286,6 +416,7 @@ async function main() {
   const adminEventsBody = await adminEvents.json();
   assert.doesNotMatch(JSON.stringify(adminEventsBody), new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.doesNotMatch(JSON.stringify(adminEventsBody), /Going Driver/);
+  assert.ok(publicEvents().length >= 2);
 
   console.log("smoke ok", { email, order: order.publicId, price: blackline.price_cents });
 }

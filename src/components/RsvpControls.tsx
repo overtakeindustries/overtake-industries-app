@@ -9,13 +9,11 @@ export function RsvpControls({
   slug,
   initial,
   loggedIn,
-  sample = false,
 }: {
   eventId: number;
   slug: string;
   initial: RsvpStatus | null;
   loggedIn: boolean;
-  sample?: boolean;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<RsvpStatus | null>(initial);
@@ -73,9 +71,6 @@ export function RsvpControls({
               ? "Save Going or Interested on your account."
               : "Log in to save an RSVP. Tapping either button takes you there."}
       </p>
-      {sample ? (
-        <p className="mt-1 text-sm text-white/50">This is a sample listing. Saving Going or Interested does not reserve a spot at a real event.</p>
-      ) : null}
       {error ? <p className="mt-2 text-sm text-danger" role="alert">{error}</p> : null}
     </div>
   );

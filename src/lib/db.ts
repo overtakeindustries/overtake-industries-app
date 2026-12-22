@@ -23,6 +23,7 @@ import type {
   DueEventReminder,
   EventInput,
   EventItem,
+  EventNotificationSubscriber,
   EventReminderStats,
   OrderDetail,
   OrderItem,
@@ -39,6 +40,11 @@ import type {
 
 const RETIRED_DEMO_EMAIL = "shopper@overtake.test";
 const DEFAULT_FLYER = "/brand/hero.jpg";
+const SEEDED_SAMPLE_SLUGS = [
+  "sample-victorville-night-meet",
+  "sample-high-desert-cars-and-coffee",
+  "sample-oti-night-session",
+];
 
 export class StoreError extends Error {
   status: number;
@@ -172,6 +178,11 @@ const SQLITE_SCHEMA = `
       unit_price_cents INTEGER NOT NULL,
       qty INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS event_notification_subscribers (
+      id INTEGER PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS idx_variants_product ON variants(product_id);
     CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON cart_items(cart_id);
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
@@ -277,6 +288,11 @@ const POSTGRES_SCHEMA = `
       unit_price_cents INTEGER NOT NULL,
       qty INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS event_notification_subscribers (
+      id SERIAL PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS idx_variants_product ON variants(product_id);
     CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON cart_items(cart_id);
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
@@ -303,19 +319,6 @@ type CatalogProduct = {
   variants: CatalogVariant[];
 };
 
-type CatalogEvent = {
-  slug: string;
-  title: string;
-  summary: string;
-  description: string;
-  startsAt: string;
-  endsAt: string | null;
-  locationName: string;
-  locationDetail: string;
-  flyer: string;
-  isSample: boolean;
-};
-
 async function sqliteHasColumn(sql: SqlClient, table: string, column: string) {
   const columns = await sql.all<{ name: string }>(`PRAGMA table_info(${table})`);
   return columns.some((entry) => entry.name === column);
@@ -327,6 +330,13 @@ async function migrate(sql: SqlClient) {
     await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS featured INTEGER NOT NULL DEFAULT 0`);
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS event_reminders_opt_out INTEGER NOT NULL DEFAULT 0`);
     await sql.exec(`ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS reminder_sent_at TEXT`);
+    await sql.exec(`
+      CREATE TABLE IF NOT EXISTS event_notification_subscribers (
+        id SERIAL PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL
+      )
+    `);
     return;
   }
   await sql.exec(SQLITE_SCHEMA);
@@ -339,6 +349,13 @@ async function migrate(sql: SqlClient) {
   if (!(await sqliteHasColumn(sql, "rsvps", "reminder_sent_at"))) {
     await sql.exec(`ALTER TABLE rsvps ADD COLUMN reminder_sent_at TEXT`);
   }
+  await sql.exec(`
+    CREATE TABLE IF NOT EXISTS event_notification_subscribers (
+      id INTEGER PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    )
+  `);
 }
 
 async function seedProductsIfEmpty(sql: SqlClient) {
@@ -369,29 +386,14 @@ async function seedProductsIfEmpty(sql: SqlClient) {
   });
 }
 
-async function seedEventsIfEmpty(sql: SqlClient) {
-  const count = await sql.one<{ n: number | string }>(`SELECT COUNT(*) AS n FROM events`);
-  if (num(count?.n) > 0) return;
-  const events = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "events.json"), "utf8")) as CatalogEvent[];
+async function retireSeededSampleEvents(sql: SqlClient) {
+  const placeholders = SEEDED_SAMPLE_SLUGS.map(() => "?").join(", ");
+  const rows = await sql.all<{ id: number | string }>(`SELECT id FROM events WHERE slug IN (${placeholders})`, SEEDED_SAMPLE_SLUGS);
+  if (rows.length === 0) return;
   await withTransaction(async (tx) => {
-    for (const event of events) {
-      await tx.run(
-        `INSERT INTO events (slug, title, summary, description, starts_at, ends_at, location_name, location_detail, flyer, is_sample, featured)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          event.slug,
-          event.title,
-          event.summary,
-          event.description,
-          event.startsAt,
-          event.endsAt,
-          event.locationName,
-          event.locationDetail,
-          event.flyer,
-          event.isSample ? 1 : 0,
-          0,
-        ],
-      );
+    for (const row of rows) {
+      await tx.run(`DELETE FROM rsvps WHERE event_id = ?`, [num(row.id)]);
+      await tx.run(`DELETE FROM events WHERE id = ?`, [num(row.id)]);
     }
   });
 }
@@ -415,7 +417,7 @@ async function initStore() {
   const sql = getSql();
   await migrate(sql);
   await seedProductsIfEmpty(sql);
-  await seedEventsIfEmpty(sql);
+  await retireSeededSampleEvents(sql);
   await retireDemoShopper(sql);
   await sql.run(`UPDATE products SET source_url = REPLACE(source_url, '™', '%E2%84%A2') WHERE source_url LIKE ?`, ["%™%"]);
 }
@@ -591,29 +593,35 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
 
 export async function listEvents(): Promise<EventItem[]> {
   const sql = await getDb();
-  return (await sql.all<EventRow>(`SELECT * FROM events ORDER BY is_sample ASC, featured DESC, starts_at ASC`)).map(mapEvent);
+  return (await sql.all<EventRow>(`SELECT * FROM events WHERE is_sample = 0 ORDER BY featured DESC, starts_at ASC`)).map(mapEvent);
+}
+
+export async function listUpcomingEvents(): Promise<EventItem[]> {
+  const sql = await getDb();
+  return (
+    await sql.all<EventRow>(`SELECT * FROM events WHERE is_sample = 0 AND starts_at > ? ORDER BY featured DESC, starts_at ASC`, [now()])
+  ).map(mapEvent);
+}
+
+export async function hasUpcomingPublishedEvent(): Promise<boolean> {
+  const sql = await getDb();
+  const row = await sql.one<{ id: number | string }>(`SELECT id FROM events WHERE is_sample = 0 AND starts_at > ? LIMIT 1`, [now()]);
+  return Boolean(row);
 }
 
 export async function getEventBySlug(slug: string): Promise<EventItem | null> {
   const sql = await getDb();
-  const row = await sql.one<EventRow>(`SELECT * FROM events WHERE slug = ?`, [slug]);
+  const row = await sql.one<EventRow>(`SELECT * FROM events WHERE slug = ? AND is_sample = 0`, [slug]);
   return row ? mapEvent(row) : null;
 }
 
 export async function getNextEvent(): Promise<EventItem | null> {
   const sql = await getDb();
-  const stamp = now();
   const upcomingReal = await sql.one<EventRow>(
     `SELECT * FROM events WHERE starts_at > ? AND is_sample = 0 ORDER BY featured DESC, starts_at ASC LIMIT 1`,
-    [stamp],
+    [now()],
   );
-  if (upcomingReal) return mapEvent(upcomingReal);
-  const upcoming = await sql.one<EventRow>(`SELECT * FROM events WHERE starts_at > ? ORDER BY featured DESC, starts_at ASC LIMIT 1`, [stamp]);
-  if (upcoming) return mapEvent(upcoming);
-  const latestReal = await sql.one<EventRow>(`SELECT * FROM events WHERE is_sample = 0 ORDER BY starts_at DESC LIMIT 1`);
-  if (latestReal) return mapEvent(latestReal);
-  const latest = await sql.one<EventRow>(`SELECT * FROM events ORDER BY starts_at DESC LIMIT 1`);
-  return latest ? mapEvent(latest) : null;
+  return upcomingReal ? mapEvent(upcomingReal) : null;
 }
 
 export async function findAuthUser(email: string): Promise<AuthUser | null> {
@@ -792,7 +800,7 @@ export async function listUserRsvps(userId: number): Promise<SavedRsvp[]> {
   const rows = await sql.all<EventRow & { status: RsvpStatus }>(
     `SELECT e.*, r.status
      FROM rsvps r JOIN events e ON e.id = r.event_id
-     WHERE r.user_id = ?
+     WHERE r.user_id = ? AND e.is_sample = 0
      ORDER BY e.starts_at ASC`,
     [userId],
   );
@@ -801,8 +809,8 @@ export async function listUserRsvps(userId: number): Promise<SavedRsvp[]> {
 
 export async function setRsvp(userId: number, eventId: number, status: RsvpStatus | "none") {
   const sql = await getDb();
-  const event = await sql.one<{ id: number }>(`SELECT id FROM events WHERE id = ?`, [eventId]);
-  if (!event) throw new StoreError(404, "That event could not be found.");
+  const event = await sql.one<{ id: number; is_sample: number | string }>(`SELECT id, is_sample FROM events WHERE id = ?`, [eventId]);
+  if (!event || flag(event.is_sample)) throw new StoreError(404, "That event could not be found.");
   if (status === "none") {
     await sql.run(`DELETE FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
     return null;
@@ -1214,6 +1222,42 @@ export async function optOutOfEventReminders(userId: number) {
   const user = await sql.one<{ id: number | string }>(`SELECT id FROM users WHERE id = ?`, [userId]);
   if (!user) throw new StoreError(404, "That account could not be found.");
   await sql.run(`UPDATE users SET event_reminders_opt_out = 1 WHERE id = ?`, [userId]);
+}
+
+export async function subscribeToEventNotifications(email: string): Promise<{ alreadySubscribed: boolean }> {
+  const sql = await getDb();
+  try {
+    await sql.insert(`INSERT INTO event_notification_subscribers (email, created_at) VALUES (?, ?)`, [email, now()]);
+    return { alreadySubscribed: false };
+  } catch (error) {
+    if (isUniqueViolation(error)) return { alreadySubscribed: true };
+    throw error;
+  }
+}
+
+export async function listEventNotificationSubscribers(): Promise<EventNotificationSubscriber[]> {
+  const sql = await getDb();
+  const rows = await sql.all<{ id: number | string; email: string; created_at: string | Date }>(
+    `SELECT id, email, created_at FROM event_notification_subscribers ORDER BY created_at DESC, id DESC`,
+  );
+  return rows.map((row) => ({
+    id: num(row.id),
+    email: row.email,
+    createdAt: asIso(row.created_at) || String(row.created_at),
+  }));
+}
+
+export async function countEventNotificationSubscribers(): Promise<number> {
+  const sql = await getDb();
+  const row = await sql.one<{ n: number | string }>(`SELECT COUNT(*) AS n FROM event_notification_subscribers`);
+  return num(row?.n);
+}
+
+export async function deleteEventNotificationSubscriber(id: number) {
+  const sql = await getDb();
+  const existing = await sql.one<{ id: number | string }>(`SELECT id FROM event_notification_subscribers WHERE id = ?`, [id]);
+  if (!existing) throw new StoreError(404, "That subscriber could not be found.");
+  await sql.run(`DELETE FROM event_notification_subscribers WHERE id = ?`, [id]);
 }
 
 export async function confirmInterestedRsvp(userId: number, eventId: number) {

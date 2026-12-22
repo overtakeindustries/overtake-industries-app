@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { getViewer } from "@/lib/identity";
+import { pageMetadata } from "@/lib/seo";
 import { safeNext } from "@/lib/validate";
 
-export const metadata: Metadata = { title: "Sign up" };
+export const metadata: Metadata = pageMetadata({
+  title: "Sign up",
+  description: "Create an Overtake Industries shopper account to save a bag and RSVPs.",
+  path: "/signup",
+});
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;

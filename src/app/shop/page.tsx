@@ -3,8 +3,13 @@ import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
 import { CATEGORIES, categoryLabel } from "@/lib/categories";
 import { listProducts } from "@/lib/db";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Shop" };
+export const metadata: Metadata = pageMetadata({
+  title: "Shop",
+  description: "Shop Overtake Industries streetwear, headwear, and automotive lifestyle gear.",
+  path: "/shop",
+});
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const { category } = await searchParams;

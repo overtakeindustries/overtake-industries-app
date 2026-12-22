@@ -4,8 +4,13 @@ import { CheckoutForm } from "@/components/CheckoutForm";
 import { OrderRequestNote } from "@/components/OrderRequestNote";
 import { money, variantLabel } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Order request" };
+export const metadata: Metadata = pageMetadata({
+  title: "Order request",
+  description: "Save an Overtake Industries order request. This checkout does not charge a card.",
+  path: "/checkout",
+});
 
 export default async function CheckoutPage() {
   const { user, cart } = await getViewer();
