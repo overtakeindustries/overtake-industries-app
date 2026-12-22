@@ -29,10 +29,25 @@ Optional, after you are ready to keep accounts and events across restarts:
 
 - `DATABASE_URL` — Supabase or other Postgres connection string. Use the direct connection or the session pooler. The app creates tables and seeds products/events on first request.
 - `ADMIN_EMAILS` — comma-separated admin emails. Defaults to `overtakeindustry@gmail.com`.
+- `RESEND_API_KEY` — Resend API key for 3-day Interested reminder emails. Leave blank to keep sending off.
+- `EMAIL_FROM` — From address for those emails. Defaults to `Overtake Industries <overtakeindustry@gmail.com>`.
+- `CRON_SECRET` — shared secret for `POST /api/cron/event-reminders`. Also signs the one-click Going and Unsubscribe links.
+- `APP_BASE_URL` — public site URL used in reminder links, for example `https://overtake-industries-app.onrender.com`.
 
 The free Render disk is temporary. Until `DATABASE_URL` is set, accounts, bags, RSVPs, and order requests reset when the service restarts. Products and sample events seed again automatically.
 
 Admin events: log in with the admin email, open Account, then tap Admin. `/admin` can create, edit, and delete events, shows Going / Interested counts, and can open each event’s attendee list (name, email, RSVP status, and time). Attendee details stay on the admin page and the admin attendees API.
+
+Event reminders: `/admin` also shows whether Resend is configured, how many Interested RSVPs are due in the next 72 hours, and how many already got a reminder. Gregory can preview the due count or send reminders from that panel. Sample listings are skipped. Each Interested RSVP gets at most one reminder. The email asks if they are still pulling up, with a signed **Yes, I'm Going** link and a signed unsubscribe link.
+
+Hourly cron on Render (or any host that can POST):
+
+```bash
+curl -fsS -X POST "$APP_BASE_URL/api/cron/event-reminders" \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+Add `?dryRun=1` to preview without sending. If `RESEND_API_KEY` is missing, the endpoint returns `configured: false` and does not crash.
 
 Privacy Policy: `/privacy`. Terms of Service: `/terms`. Both are linked in the site footer. Use `/privacy` as the App Store privacy policy URL.
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { forbidden, redirect } from "next/navigation";
 import { AdminEvents } from "@/components/AdminEvents";
+import { AdminReminders } from "@/components/AdminReminders";
 import { getAdminAccess } from "@/lib/admin";
 import { listAdminEvents } from "@/lib/db";
 
@@ -19,6 +20,7 @@ export default async function AdminPage() {
       <p className="mt-2 text-sm leading-relaxed text-white/65">
         Create, edit, or delete meets from your phone. Open Attendees on an event to see who RSVP&apos;d, including name, email, status, and time.
       </p>
+      <AdminReminders />
       <AdminEvents initialEvents={events} />
     </div>
   );

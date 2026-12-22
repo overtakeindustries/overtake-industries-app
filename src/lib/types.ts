@@ -100,6 +100,25 @@ export type SavedRsvp = {
   event: EventItem;
 };
 
+export type DueEventReminder = {
+  rsvpId: number;
+  userId: number;
+  eventId: number;
+  name: string;
+  email: string;
+  slug: string;
+  title: string;
+  startsAt: string;
+  locationName: string;
+  locationDetail: string;
+};
+
+export type EventReminderStats = {
+  due: number;
+  reminded: number;
+  optedOut: number;
+};
+
 export type OrderItem = {
   productName: string;
   variantLabel: string;
