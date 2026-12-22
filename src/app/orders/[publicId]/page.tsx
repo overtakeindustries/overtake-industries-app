@@ -29,7 +29,7 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-8">
-      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-accent">Order request saved</p>
+      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-accent-bright">Order request saved</p>
       <h1 className="mt-2 text-4xl font-extrabold">{order.publicId}</h1>
       <p className="mt-2 text-sm text-white/65">{orderDate(order.createdAt)} · {paymentLabel(order.paymentStatus)}</p>
       <div className="mt-6 border border-accent/40 bg-accent/10 p-4 text-sm leading-relaxed">

@@ -5,6 +5,15 @@
 :root {
   color-scheme: dark;
   --header-h: 58px;
+  --accent: #4169e1;
+  --accent-hover: #3a5bd0;
+  --accent-active: #3451c4;
+  --accent-bright: #8eaaff;
+  --accent-on: #ffffff;
+  --accent-glow: rgba(65, 105, 225, 0.38);
+  --danger: #f87171;
+  --danger-fill: #dc2626;
+  --danger-hover: #b91c1c;
 }
 
 html {
@@ -18,12 +27,12 @@ body {
 }
 
 ::selection {
-  background: #ff4d1a;
-  color: #090909;
+  background: var(--accent);
+  color: var(--accent-on);
 }
 
 :focus-visible {
-  outline: 2px solid #ff4d1a;
+  outline: 2px solid var(--accent-bright);
   outline-offset: 2px;
 }
 
@@ -55,12 +64,26 @@ body {
 }
 
 .btn-primary {
-  background: #ff4d1a;
-  color: #090909;
+  background: var(--accent);
+  color: var(--accent-on);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #ff6a40;
+  background: var(--accent-hover);
+  box-shadow: 0 0 18px var(--accent-glow);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--accent-active);
+}
+
+.btn-danger {
+  background: var(--danger-fill);
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
 }
 
 .btn-ghost {
@@ -86,8 +109,9 @@ body {
 }
 
 .field:focus {
-  border-color: #ff4d1a;
+  border-color: var(--accent-bright);
   outline: none;
+  box-shadow: 0 0 0 1px var(--accent-glow);
 }
 
 .field-label {
@@ -116,17 +140,17 @@ body {
 
 .pill[aria-pressed="true"],
 .pill-on {
-  background: #ff4d1a;
-  border-color: #ff4d1a;
-  color: #090909;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
 }
 
 .sample-badge,
 .featured-badge {
   display: inline-flex;
   align-items: center;
-  background: #ff4d1a;
-  color: #090909;
+  background: var(--accent);
+  color: var(--accent-on);
   padding: 0.15rem 0.45rem;
   font-size: 0.68rem;
   font-weight: 800;
@@ -136,8 +160,8 @@ body {
 
 .featured-badge {
   background: transparent;
-  color: #ff4d1a;
-  border: 1px solid #ff4d1a;
+  color: var(--accent-bright);
+  border: 1px solid var(--accent-bright);
 }
 
 textarea.field {

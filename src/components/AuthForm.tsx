@@ -64,7 +64,7 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "signup"; nextPat
         />
       </label>
       {mode === "signup" ? <p className="text-sm text-white/55">At least 8 characters. This account is for the app, separate from the live Shopify shop.</p> : null}
-      {error ? <p className="text-sm text-accent" role="alert">{error}</p> : null}
+      {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
       <button className="btn btn-primary btn-full" type="submit" disabled={pending}>
         {pending ? "Working…" : mode === "login" ? "Log in" : "Create account"}
       </button>

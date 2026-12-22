@@ -35,7 +35,7 @@ export function Nav({ cartCount, firstName }: NavProps) {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`text-sm font-bold uppercase tracking-[0.14em] ${path.startsWith(link.href) ? "text-accent" : "text-white/80"}`}
+                className={`text-sm font-bold uppercase tracking-[0.14em] ${path.startsWith(link.href) ? "text-accent-bright" : "text-white/80"}`}
                 aria-current={path.startsWith(link.href) ? "page" : undefined}
               >
                 {link.label}
@@ -45,7 +45,7 @@ export function Nav({ cartCount, firstName }: NavProps) {
           <Link href="/cart" className="relative" aria-label={cartCount > 0 ? `Bag, ${cartCount} items` : "Bag"}>
             <IconBag className="h-6 w-6" />
             {cartCount > 0 ? (
-              <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center bg-accent px-1 text-[10px] font-extrabold text-black">
+              <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center bg-accent px-1 text-[10px] font-extrabold text-white">
                 {cartCount > 9 ? "9+" : cartCount}
               </span>
             ) : null}
@@ -84,11 +84,11 @@ function Tab({
 }) {
   return (
     <li>
-      <Link href={href} className={`relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold uppercase tracking-[0.08em] ${active ? "text-accent" : "text-white/60"}`} aria-current={active ? "page" : undefined}>
+      <Link href={href} className={`relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold uppercase tracking-[0.08em] ${active ? "text-accent-bright" : "text-white/60"}`} aria-current={active ? "page" : undefined}>
         {icon}
         {label}
         {count && count > 0 ? (
-          <span className="absolute right-4 top-1 flex h-4 min-w-4 items-center justify-center bg-accent px-1 text-[9px] font-extrabold text-black">
+          <span className="absolute right-4 top-1 flex h-4 min-w-4 items-center justify-center bg-accent px-1 text-[9px] font-extrabold text-white">
             {count > 9 ? "9+" : count}
           </span>
         ) : null}
