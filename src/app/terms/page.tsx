@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/LegalPage";
 
-export const metadata: Metadata = {
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
   title: "Terms of Service",
   description: "Terms for using the Overtake Industries LLC shop and events app, including accounts, bags, RSVPs, and order requests.",
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
@@ -50,7 +53,7 @@ export default function TermsPage() {
 
       <LegalSection title="Events and RSVPs">
         <p>
-          Event listings may include real OTI meets or sample listings used to show how RSVPs work. Sample listings are labeled and are not real dates. Saving Going or Interested records your response on your account. It does not sell a ticket, reserve a parking spot, or guarantee entry unless we say so for a specific real event. If you mark Interested on a real event, we may email one reminder about 3 days before it starts. Use the unsubscribe link in that email to stop reminder emails.
+          Event listings show official OTI meets when they are published. Saving Going or Interested records your response on your account. It does not sell a ticket, reserve a parking spot, or guarantee entry unless we say so for a specific event. If you mark Interested on a published event, we may email one reminder about 3 days before it starts. Use the unsubscribe link in that email to stop reminder emails. Get Event Notifications saves your email so we can send official announcements.
         </p>
       </LegalSection>
 
@@ -63,7 +66,7 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection title="Disclaimer">
-        <p>The app is provided as available. We work to keep listings accurate, but we do not promise uninterrupted service or that every detail will always be current. Sample events are not offers to attend a real meet.</p>
+        <p>The app is provided as available. We work to keep listings accurate, but we do not promise uninterrupted service or that every detail will always be current.</p>
       </LegalSection>
 
       <LegalSection title="Limitation of liability">

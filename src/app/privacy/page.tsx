@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { LegalPage, LegalSection } from "@/components/LegalPage";
 
-export const metadata: Metadata = {
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
-  description: "How Overtake Industries LLC collects, uses, and deletes account, bag, RSVP, reminder, and order-request data.",
-};
+  description: "How Overtake Industries LLC collects, uses, and deletes account, bag, RSVP, reminder, notification, and order-request data.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (
@@ -23,7 +26,7 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Information we collect">
-        <p>We collect only what the app needs to run accounts, bags, RSVPs, and order requests.</p>
+        <p>We collect only what the app needs to run accounts, bags, RSVPs, event notifications, and order requests.</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <strong className="text-white">Accounts.</strong> Name, email address, and a password hash. We do not store the plain password.
@@ -33,6 +36,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="text-white">RSVPs.</strong> Whether you mark an event Going or Interested, linked to your account. If you mark Interested, we may send one reminder email about 3 days before a real event, unless you unsubscribe.
+          </li>
+          <li>
+            <strong className="text-white">Event notifications.</strong> The email address you submit to Get Event Notifications, used for official announcements and upcoming experiences.
           </li>
           <li>
             <strong className="text-white">Order requests.</strong> Name, email, optional phone number, shipping address, and the items in the bag. This app does not collect card numbers or charge a card.
@@ -50,8 +56,9 @@ export default function PrivacyPage() {
           <li>Save your bag and move a guest bag onto your account after login</li>
           <li>Save RSVPs and show them on your account page</li>
           <li>Send one pre-event reminder email when you RSVP Interested, and honor unsubscribe requests</li>
+          <li>Save event notification emails and send official announcements</li>
           <li>Save order requests and show your order history</li>
-          <li>Let admin accounts manage events</li>
+          <li>Let admin accounts manage events and notification subscribers</li>
           <li>Respond if you email us about your data</li>
         </ul>
         <p>We do not sell your personal information. We do not use this app for third-party advertising profiles.</p>
@@ -72,19 +79,19 @@ export default function PrivacyPage() {
 
       <LegalSection title="Where data is stored">
         <p>
-          Account, bag, RSVP, reminder, and order-request records are stored in the app database. Depending on how the site is hosted, that database may be a local SQLite file or a hosted Postgres database such as Supabase. Hosting, database, and email providers process the data only to run the service.
+          Account, bag, RSVP, reminder, notification, and order-request records are stored in the app database. Depending on how the site is hosted, that database may be a local SQLite file or a hosted Postgres database such as Supabase. Hosting, database, and email providers process the data only to run the service.
         </p>
       </LegalSection>
 
       <LegalSection title="How long we keep data">
         <p>
-          We keep account, bag, RSVP, and order-request records while the account exists or until you ask us to delete them. Session cookies expire after 30 days. Guest bag cookies expire after 400 days, or sooner if you clear cookies.
+          We keep account, bag, RSVP, and order-request records while the account exists or until you ask us to delete them. Event notification emails stay on the subscriber list until you ask us to remove them. Session cookies expire after 30 days. Guest bag cookies expire after 400 days, or sooner if you clear cookies.
         </p>
       </LegalSection>
 
       <LegalSection title="Deleting your data">
         <p>
-          To access, correct, or delete your account, bag, RSVPs, or order requests, email{" "}
+          To access, correct, or delete your account, bag, RSVPs, notification email, or order requests, email{" "}
           <a href="mailto:overtakeindustry@gmail.com" className="font-bold text-white underline">
             overtakeindustry@gmail.com
           </a>{" "}

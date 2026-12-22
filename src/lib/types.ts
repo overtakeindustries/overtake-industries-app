@@ -119,6 +119,12 @@ export type EventReminderStats = {
   optedOut: number;
 };
 
+export type EventNotificationSubscriber = {
+  id: number;
+  email: string;
+  createdAt: string;
+};
+
 export type OrderItem = {
   productName: string;
   variantLabel: string;

@@ -5,10 +5,15 @@ import { LiveShopLink } from "@/components/LiveShopLink";
 import { money, orderDate, paymentLabel } from "@/lib/format";
 import { getOrderForUser } from "@/lib/db";
 import { getViewer } from "@/lib/identity";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: { params: Promise<{ publicId: string }> }): Promise<Metadata> {
   const { publicId } = await params;
-  return { title: `Order ${publicId}` };
+  return pageMetadata({
+    title: `Order ${publicId}`,
+    description: "Overtake Industries order request details.",
+    path: `/orders/${publicId}`,
+  });
 }
 
 export default async function OrderPage({ params }: { params: Promise<{ publicId: string }> }) {
@@ -42,7 +47,7 @@ export default async function OrderPage({ params }: { params: Promise<{ publicId
         {order.items.map((item, index) => (
           <li key={`${item.productName}-${item.variantLabel}-${index}`} className="flex gap-3 py-4">
             {item.image ? (
-              <img src={item.image} alt="" className="h-20 w-16 border border-white/10 bg-[#2a2a2a] object-contain" />
+              <img src={item.image} alt={item.productName} className="h-20 w-16 border border-white/10 bg-[#2a2a2a] object-contain" />
             ) : null}
             <div className="flex-1">
               <p className="font-bold">{item.productName}</p>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Assistant } from "next/font/google";
 import { Shell } from "@/components/Shell";
 import { getViewer } from "@/lib/identity";
+import { DEFAULT_OG_IMAGE, HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 const assistant = Assistant({
@@ -13,21 +14,32 @@ const assistant = Assistant({
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  metadataBase: new URL(siteUrl()),
   title: {
-    default: "Overtake Industries",
-    template: "%s · Overtake Industries",
+    default: HOME_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
-  description: "Streetwear and events from Overtake Industries. Automotive lifestyle from Victorville, California.",
-  applicationName: "Overtake Industries",
+  description: HOME_DESCRIPTION,
+  applicationName: SITE_NAME,
   icons: {
-    icon: "/brand/icon-192.png",
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/icon-192.png", type: "image/png" },
+    ],
     apple: "/brand/icon-192.png",
   },
   openGraph: {
-    title: "Overtake Industries",
-    description: "Streetwear & gear for the bold. Built for the car scene.",
-    images: ["/brand/hero.jpg"],
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    siteName: SITE_NAME,
+    type: "website",
+    images: [{ url: DEFAULT_OG_IMAGE, alt: "Black Challenger with the Overtake Industries windshield banner" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -42,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const firstName = user?.name.split(" ")[0] ?? null;
   return (
     <html lang="en">
-      <body className={`${assistant.className} bg-ink text-white antialiased`}>
+      <body className={`${assistant.className} overflow-x-hidden bg-ink text-white antialiased`}>
         <Shell cartCount={cart.count} firstName={firstName}>
           {children}
         </Shell>

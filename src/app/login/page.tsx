@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { getViewer } from "@/lib/identity";
+import { pageMetadata } from "@/lib/seo";
 import { safeNext } from "@/lib/validate";
 
-export const metadata: Metadata = { title: "Log in" };
+export const metadata: Metadata = pageMetadata({
+  title: "Log in",
+  description: "Log in to your Overtake Industries shopper account.",
+  path: "/login",
+});
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;

@@ -39,6 +39,8 @@ export function Shell({
             <ul className="mt-3 space-y-2 text-sm">
               <li><Link href="/shop" className="hover:text-accent-bright">Shop</Link></li>
               <li><Link href="/events" className="hover:text-accent-bright">Events</Link></li>
+              <li><Link href="/#about" className="hover:text-accent-bright">About</Link></li>
+              <li><Link href="/#notify" className="hover:text-accent-bright">Event notifications</Link></li>
               <li><Link href="/account" className="hover:text-accent-bright">Your account</Link></li>
               <li>
                 <a href="https://overtakeindustries.store" className="hover:text-accent-bright" target="_blank" rel="noreferrer">

@@ -3,7 +3,13 @@ import Link from "next/link";
 import { optOutOfEventReminders, userOptedOutOfEventReminders } from "@/lib/db";
 import { readReminderToken } from "@/lib/reminder-tokens";
 
-export const metadata: Metadata = { title: "Unsubscribe" };
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Unsubscribe",
+  description: "Unsubscribe from Overtake Industries event reminder emails.",
+  path: "/event-reminders/unsubscribe",
+});
 
 export default async function UnsubscribeReminderPage({
   searchParams,

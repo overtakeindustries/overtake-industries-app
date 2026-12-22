@@ -13,6 +13,7 @@ type NavProps = {
 const links = [
   { href: "/shop", label: "Shop" },
   { href: "/events", label: "Events" },
+  { href: "/#about", label: "About" },
 ];
 
 export function Nav({ cartCount, firstName }: NavProps) {
@@ -23,7 +24,7 @@ export function Nav({ cartCount, firstName }: NavProps) {
       <div className="h-0.5 bg-accent" />
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
         <Link href="/" className="flex items-center gap-2.5">
-          <img src="/brand/mark.png" alt="" className="h-8 w-8 invert" />
+          <img src="/brand/mark.png" alt="Overtake Industries" className="h-8 w-8 invert" />
           <span className="leading-none">
             <span className="block text-[15px] font-extrabold tracking-[0.18em]">OVERTAKE</span>
             <span className="mt-0.5 block text-[10px] font-bold tracking-[0.28em] text-white/55">INDUSTRIES</span>
@@ -35,8 +36,10 @@ export function Nav({ cartCount, firstName }: NavProps) {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`text-sm font-bold uppercase tracking-[0.14em] ${path.startsWith(link.href) ? "text-accent-bright" : "text-white/80"}`}
-                aria-current={path.startsWith(link.href) ? "page" : undefined}
+                className={`text-sm font-bold uppercase tracking-[0.14em] ${
+                  link.href.startsWith("/#") ? "text-white/80" : path.startsWith(link.href) ? "text-accent-bright" : "text-white/80"
+                }`}
+                aria-current={!link.href.startsWith("/#") && path.startsWith(link.href) ? "page" : undefined}
               >
                 {link.label}
               </Link>

@@ -3,7 +3,13 @@ import Link from "next/link";
 import { confirmInterestedRsvp } from "@/lib/db";
 import { readReminderToken } from "@/lib/reminder-tokens";
 
-export const metadata: Metadata = { title: "Confirm RSVP" };
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Confirm RSVP",
+  description: "Confirm an Overtake Industries event RSVP from a reminder email.",
+  path: "/event-reminders/confirm",
+});
 
 export default async function ConfirmReminderPage({
   searchParams,

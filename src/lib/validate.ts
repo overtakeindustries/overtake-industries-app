@@ -126,6 +126,14 @@ export function parseEvent(body: unknown): { ok: true; event: EventInput } | { o
   };
 }
 
+export function parseNotificationEmail(body: unknown): { ok: true; email: string } | { ok: false; error: string } {
+  if (!body || typeof body !== "object") return { ok: false, error: "Enter a valid email." };
+  const record = body as Record<string, unknown>;
+  const email = typeof record.email === "string" ? record.email.trim().toLowerCase() : "";
+  if (!emailPattern.test(email) || email.length > 120) return { ok: false, error: "Enter a valid email." };
+  return { ok: true, email };
+}
+
 export function parseRsvp(body: unknown): { ok: true; eventId: number; status: "going" | "interested" | "none" } | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "Choose Going or Interested." };
   const record = body as Record<string, unknown>;
