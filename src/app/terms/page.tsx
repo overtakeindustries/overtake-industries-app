@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage kicker="Legal" title="Terms of Service" updated="December 19, 2026">
+    <LegalPage kicker="Legal" title="Terms of Service" updated="December 22, 2026">
       <LegalSection title="Agreement">
         <p>
           These Terms of Service govern use of the Overtake Industries LLC shop and events app. By using the app, creating an account, saving a bag, sending an RSVP, or submitting an order request, you agree to these terms and to our{" "}
@@ -50,7 +50,7 @@ export default function TermsPage() {
 
       <LegalSection title="Events and RSVPs">
         <p>
-          Event listings may include real OTI meets or sample listings used to show how RSVPs work. Sample listings are labeled and are not real dates. Saving Going or Interested records your response on your account. It does not sell a ticket, reserve a parking spot, or guarantee entry unless we say so for a specific real event.
+          Event listings may include real OTI meets or sample listings used to show how RSVPs work. Sample listings are labeled and are not real dates. Saving Going or Interested records your response on your account. It does not sell a ticket, reserve a parking spot, or guarantee entry unless we say so for a specific real event. If you mark Interested on a real event, we may email one reminder about 3 days before it starts. Use the unsubscribe link in that email to stop reminder emails.
         </p>
       </LegalSection>
 

@@ -3,12 +3,12 @@ import { LegalPage, LegalSection } from "@/components/LegalPage";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How Overtake Industries LLC collects, uses, and deletes account, bag, RSVP, and order-request data.",
+  description: "How Overtake Industries LLC collects, uses, and deletes account, bag, RSVP, reminder, and order-request data.",
 };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage kicker="Legal" title="Privacy Policy" updated="December 19, 2026">
+    <LegalPage kicker="Legal" title="Privacy Policy" updated="December 22, 2026">
       <LegalSection title="Who we are">
         <p>
           This Privacy Policy explains how Overtake Industries LLC (“OTI,” “we,” “us”) handles information in this shop and events app. We are based in Victorville, California. Contact us at{" "}
@@ -32,7 +32,7 @@ export default function PrivacyPage() {
             <strong className="text-white">Bags.</strong> The styles and quantities you add, tied to a guest cookie before login or to your account after login.
           </li>
           <li>
-            <strong className="text-white">RSVPs.</strong> Whether you mark an event Going or Interested, linked to your account.
+            <strong className="text-white">RSVPs.</strong> Whether you mark an event Going or Interested, linked to your account. If you mark Interested, we may send one reminder email about 3 days before a real event, unless you unsubscribe.
           </li>
           <li>
             <strong className="text-white">Order requests.</strong> Name, email, optional phone number, shipping address, and the items in the bag. This app does not collect card numbers or charge a card.
@@ -49,6 +49,7 @@ export default function PrivacyPage() {
           <li>Create and keep you signed in to your account</li>
           <li>Save your bag and move a guest bag onto your account after login</li>
           <li>Save RSVPs and show them on your account page</li>
+          <li>Send one pre-event reminder email when you RSVP Interested, and honor unsubscribe requests</li>
           <li>Save order requests and show your order history</li>
           <li>Let admin accounts manage events</li>
           <li>Respond if you email us about your data</li>
@@ -71,7 +72,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Where data is stored">
         <p>
-          Account, bag, RSVP, and order-request records are stored in the app database. Depending on how the site is hosted, that database may be a local SQLite file or a hosted Postgres database such as Supabase. Hosting and database providers process the data only to run the service.
+          Account, bag, RSVP, reminder, and order-request records are stored in the app database. Depending on how the site is hosted, that database may be a local SQLite file or a hosted Postgres database such as Supabase. Hosting, database, and email providers process the data only to run the service.
         </p>
       </LegalSection>
 

@@ -20,8 +20,10 @@ import type {
   CartLine,
   CartSnapshot,
   ContactInput,
+  DueEventReminder,
   EventInput,
   EventItem,
+  EventReminderStats,
   OrderDetail,
   OrderItem,
   OrderSummary,
@@ -78,7 +80,8 @@ const SQLITE_SCHEMA = `
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      event_reminders_opt_out INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
@@ -138,6 +141,7 @@ const SQLITE_SCHEMA = `
       event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
       status TEXT NOT NULL CHECK (status IN ('going', 'interested')),
       created_at TEXT NOT NULL,
+      reminder_sent_at TEXT,
       UNIQUE (user_id, event_id)
     );
     CREATE TABLE IF NOT EXISTS orders (
@@ -181,7 +185,8 @@ const POSTGRES_SCHEMA = `
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      event_reminders_opt_out INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
@@ -241,6 +246,7 @@ const POSTGRES_SCHEMA = `
       event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
       status TEXT NOT NULL CHECK (status IN ('going', 'interested')),
       created_at TEXT NOT NULL,
+      reminder_sent_at TEXT,
       UNIQUE (user_id, event_id)
     );
     CREATE TABLE IF NOT EXISTS orders (
@@ -310,16 +316,28 @@ type CatalogEvent = {
   isSample: boolean;
 };
 
+async function sqliteHasColumn(sql: SqlClient, table: string, column: string) {
+  const columns = await sql.all<{ name: string }>(`PRAGMA table_info(${table})`);
+  return columns.some((entry) => entry.name === column);
+}
+
 async function migrate(sql: SqlClient) {
   if (usingPostgres()) {
     await sql.exec(POSTGRES_SCHEMA);
     await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS featured INTEGER NOT NULL DEFAULT 0`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS event_reminders_opt_out INTEGER NOT NULL DEFAULT 0`);
+    await sql.exec(`ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS reminder_sent_at TEXT`);
     return;
   }
   await sql.exec(SQLITE_SCHEMA);
-  const columns = await sql.all<{ name: string }>(`PRAGMA table_info(events)`);
-  if (!columns.some((column) => column.name === "featured")) {
+  if (!(await sqliteHasColumn(sql, "events", "featured"))) {
     await sql.exec(`ALTER TABLE events ADD COLUMN featured INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!(await sqliteHasColumn(sql, "users", "event_reminders_opt_out"))) {
+    await sql.exec(`ALTER TABLE users ADD COLUMN event_reminders_opt_out INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!(await sqliteHasColumn(sql, "rsvps", "reminder_sent_at"))) {
+    await sql.exec(`ALTER TABLE rsvps ADD COLUMN reminder_sent_at TEXT`);
   }
 }
 
@@ -1072,4 +1090,147 @@ export async function deleteEvent(id: number) {
   if (!existing) throw new StoreError(404, "That event could not be found.");
   await sql.run(`DELETE FROM rsvps WHERE event_id = ?`, [id]);
   await sql.run(`DELETE FROM events WHERE id = ?`, [id]);
+}
+
+const DUE_REMINDER_SQL = `
+  SELECT r.id AS rsvp_id, r.user_id, r.event_id, u.name, u.email,
+         e.slug, e.title, e.starts_at, e.location_name, e.location_detail
+  FROM rsvps r
+  JOIN users u ON u.id = r.user_id
+  JOIN events e ON e.id = r.event_id
+  WHERE r.status = 'interested'
+    AND r.reminder_sent_at IS NULL
+    AND COALESCE(u.event_reminders_opt_out, 0) = 0
+    AND e.is_sample = 0
+    AND e.starts_at > ?
+    AND e.starts_at <= ?
+  ORDER BY e.starts_at ASC, r.id ASC
+`;
+
+type DueReminderRow = {
+  rsvp_id: number | string;
+  user_id: number | string;
+  event_id: number | string;
+  name: string;
+  email: string;
+  slug: string;
+  title: string;
+  starts_at: string;
+  location_name: string;
+  location_detail: string;
+};
+
+function mapDueReminder(row: DueReminderRow): DueEventReminder {
+  return {
+    rsvpId: num(row.rsvp_id),
+    userId: num(row.user_id),
+    eventId: num(row.event_id),
+    name: row.name,
+    email: row.email,
+    slug: row.slug,
+    title: row.title,
+    startsAt: asIso(row.starts_at) || row.starts_at,
+    locationName: row.location_name,
+    locationDetail: row.location_detail,
+  };
+}
+
+export async function listDueEventReminders(nowIso: string, windowEndIso: string): Promise<DueEventReminder[]> {
+  const sql = await getDb();
+  const rows = await sql.all<DueReminderRow>(DUE_REMINDER_SQL, [nowIso, windowEndIso]);
+  return rows.map(mapDueReminder);
+}
+
+export async function getEventReminderStats(nowIso: string, windowEndIso: string): Promise<EventReminderStats> {
+  const sql = await getDb();
+  const due = await sql.one<{ n: number | string }>(
+    `SELECT COUNT(*) AS n
+     FROM rsvps r
+     JOIN users u ON u.id = r.user_id
+     JOIN events e ON e.id = r.event_id
+     WHERE r.status = 'interested'
+       AND r.reminder_sent_at IS NULL
+       AND COALESCE(u.event_reminders_opt_out, 0) = 0
+       AND e.is_sample = 0
+       AND e.starts_at > ?
+       AND e.starts_at <= ?`,
+    [nowIso, windowEndIso],
+  );
+  const reminded = await sql.one<{ n: number | string }>(
+    `SELECT COUNT(*) AS n
+     FROM rsvps r
+     JOIN events e ON e.id = r.event_id
+     WHERE r.reminder_sent_at IS NOT NULL
+       AND e.is_sample = 0
+       AND e.starts_at > ?
+       AND e.starts_at <= ?`,
+    [nowIso, windowEndIso],
+  );
+  const optedOut = await sql.one<{ n: number | string }>(
+    `SELECT COUNT(*) AS n
+     FROM rsvps r
+     JOIN users u ON u.id = r.user_id
+     JOIN events e ON e.id = r.event_id
+     WHERE r.status = 'interested'
+       AND COALESCE(u.event_reminders_opt_out, 0) = 1
+       AND e.is_sample = 0
+       AND e.starts_at > ?
+       AND e.starts_at <= ?`,
+    [nowIso, windowEndIso],
+  );
+  return { due: num(due?.n), reminded: num(reminded?.n), optedOut: num(optedOut?.n) };
+}
+
+export async function claimEventReminder(rsvpId: number, sentAt: string) {
+  const sql = await getDb();
+  const result = await sql.run(
+    `UPDATE rsvps
+     SET reminder_sent_at = ?
+     WHERE id = ?
+       AND status = 'interested'
+       AND reminder_sent_at IS NULL
+       AND user_id IN (SELECT id FROM users WHERE COALESCE(event_reminders_opt_out, 0) = 0)`,
+    [sentAt, rsvpId],
+  );
+  return result.changes > 0;
+}
+
+export async function releaseEventReminder(rsvpId: number) {
+  const sql = await getDb();
+  await sql.run(`UPDATE rsvps SET reminder_sent_at = NULL WHERE id = ?`, [rsvpId]);
+}
+
+export async function userOptedOutOfEventReminders(userId: number) {
+  const sql = await getDb();
+  const row = await sql.one<{ event_reminders_opt_out: number | string | null }>(
+    `SELECT event_reminders_opt_out FROM users WHERE id = ?`,
+    [userId],
+  );
+  return flag(row?.event_reminders_opt_out);
+}
+
+export async function optOutOfEventReminders(userId: number) {
+  const sql = await getDb();
+  const user = await sql.one<{ id: number | string }>(`SELECT id FROM users WHERE id = ?`, [userId]);
+  if (!user) throw new StoreError(404, "That account could not be found.");
+  await sql.run(`UPDATE users SET event_reminders_opt_out = 1 WHERE id = ?`, [userId]);
+}
+
+export async function confirmInterestedRsvp(userId: number, eventId: number) {
+  const sql = await getDb();
+  const event = await sql.one<{ id: number | string; title: string; slug: string; starts_at: string }>(
+    `SELECT id, title, slug, starts_at FROM events WHERE id = ?`,
+    [eventId],
+  );
+  if (!event) throw new StoreError(404, "That event could not be found.");
+  const rsvp = await sql.one<{ status: RsvpStatus }>(`SELECT status FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
+  if (!rsvp) throw new StoreError(404, "That RSVP could not be found.");
+  if (rsvp.status === "interested") {
+    await sql.run(`UPDATE rsvps SET status = 'going' WHERE user_id = ? AND event_id = ? AND status = 'interested'`, [userId, eventId]);
+  }
+  return {
+    status: "going" as const,
+    alreadyGoing: rsvp.status === "going",
+    event: { id: num(event.id), title: event.title, slug: event.slug, startsAt: asIso(event.starts_at) || event.starts_at },
+  };
 }
