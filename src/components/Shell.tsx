@@ -19,7 +19,7 @@ export function Shell({
 }) {
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-3 focus:py-2 focus:text-black">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-3 focus:py-2 focus:text-white">
         Skip to content
       </a>
       <Nav cartCount={cartCount} firstName={firstName} />
@@ -37,11 +37,11 @@ export function Shell({
           <div>
             <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/45">Find OTI</p>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link href="/shop" className="hover:text-accent">Shop</Link></li>
-              <li><Link href="/events" className="hover:text-accent">Events</Link></li>
-              <li><Link href="/account" className="hover:text-accent">Your account</Link></li>
+              <li><Link href="/shop" className="hover:text-accent-bright">Shop</Link></li>
+              <li><Link href="/events" className="hover:text-accent-bright">Events</Link></li>
+              <li><Link href="/account" className="hover:text-accent-bright">Your account</Link></li>
               <li>
-                <a href="https://overtakeindustries.store" className="hover:text-accent" target="_blank" rel="noreferrer">
+                <a href="https://overtakeindustries.store" className="hover:text-accent-bright" target="_blank" rel="noreferrer">
                   Live shop
                 </a>
               </li>
@@ -52,7 +52,7 @@ export function Shell({
             <ul className="mt-3 space-y-2 text-sm">
               {socials.map(([label, href]) => (
                 <li key={label}>
-                  <a href={href} className="hover:text-accent" target="_blank" rel="noreferrer">
+                  <a href={href} className="hover:text-accent-bright" target="_blank" rel="noreferrer">
                     {label}
                     {label === "Instagram" ? " · @overtake__industries" : ""}
                   </a>
@@ -64,8 +64,8 @@ export function Shell({
         <div className="border-t border-white/10 px-5 py-4 text-center text-xs text-white/45">
           <p>© {new Date().getFullYear()} Overtake Industries LLC. Victorville, California.</p>
           <p className="mt-2 flex items-center justify-center gap-5 text-white/70">
-            <Link href="/privacy" className="inline-flex min-h-10 items-center hover:text-accent">Privacy</Link>
-            <Link href="/terms" className="inline-flex min-h-10 items-center hover:text-accent">Terms</Link>
+            <Link href="/privacy" className="inline-flex min-h-10 items-center hover:text-accent-bright">Privacy</Link>
+            <Link href="/terms" className="inline-flex min-h-10 items-center hover:text-accent-bright">Terms</Link>
           </p>
         </div>
       </footer>

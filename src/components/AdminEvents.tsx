@@ -99,7 +99,7 @@ function EventAttendees({
   error: string;
 }) {
   if (loading) return <p className="mt-3 text-sm text-white/65">Loading attendees…</p>;
-  if (error) return <p className="mt-3 text-sm text-accent">{error}</p>;
+  if (error) return <p className="mt-3 text-sm text-danger">{error}</p>;
   if (!attendees) return null;
   if (attendees.length === 0) {
     return <p className="mt-3 text-sm text-white/65">No one has RSVP&apos;d yet.</p>;
@@ -242,7 +242,7 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
             </button>
           ) : null}
         </div>
-        {error ? <p className="mt-4 text-sm text-accent">{error}</p> : null}
+        {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
         {notice ? <p className="mt-4 text-sm text-white/80">{notice}</p> : null}
 
         <div className="mt-5 grid gap-4">
@@ -375,7 +375,7 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
                       Edit
                     </button>
                     {confirmId === event.id ? (
-                      <button type="button" className="btn btn-primary" disabled={pending} onClick={() => remove(event.id)}>
+                      <button type="button" className="btn btn-danger" disabled={pending} onClick={() => remove(event.id)}>
                         Confirm delete
                       </button>
                     ) : (

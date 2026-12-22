@@ -120,11 +120,11 @@ export function AddToCart({ variants }: { variants: ProductVariant[] }) {
       </button>
       {added ? (
         <p className="mt-3 text-sm" role="status">
-          In your bag. <Link href="/cart" className="font-bold text-accent">View bag</Link>
+          In your bag. <Link href="/cart" className="font-bold text-accent-bright">View bag</Link>
         </p>
       ) : null}
       {notice ? <p className="mt-2 text-sm text-white/70">{notice}</p> : null}
-      {error ? <p className="mt-3 text-sm text-accent" role="alert">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
     </div>
   );
 }

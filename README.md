@@ -56,7 +56,7 @@ Real, pulled from the public shop at [overtakeindustries.store](https://overtake
 - Social links: Instagram [@overtake__industries](https://www.instagram.com/overtake__industries/), YouTube, TikTok, and X
 - Founding facts: Overtake Industries LLC, May 1, 2025, Victorville, California, founder and CEO Gregory Winston
 
-The company site [overtake-industries.com](https://overtake-industries.com) currently returns an expired Squarespace page, so this app does not link visitors there. Colors were not published on that site. This app uses a black field (close to the shop’s dark theme) and an orange accent taken from the orange car in the shop’s lineup photo. That orange is an assumption, not an official brand hex. Body type is Assistant, the same font as the Shopify theme. Buttons are square, matching that theme.
+The company site [overtake-industries.com](https://overtake-industries.com) currently returns an expired Squarespace page, so this app does not link visitors there. Colors were not published on that site. This app uses a black field (close to the shop’s dark theme) and a royal blue accent (`#4169E1`) with a brighter blue (`#8EAAFF`) for labels and links on the dark background. Body type is Assistant, the same font as the Shopify theme. Buttons are square, matching that theme.
 
 Sample, and labeled that way in the app:
 

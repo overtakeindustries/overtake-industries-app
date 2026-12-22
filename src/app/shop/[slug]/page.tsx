@@ -21,7 +21,7 @@ function Description({ text }: { text: string }) {
         <ul className="mt-3 space-y-1.5 text-sm text-white/75">
           {points.map((point) => (
             <li key={point} className="flex gap-2">
-              <span className="text-accent" aria-hidden="true">▸</span>
+              <span className="text-accent-bright" aria-hidden="true">▸</span>
               <span>{point}</span>
             </li>
           ))}

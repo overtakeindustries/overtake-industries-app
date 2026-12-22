@@ -111,7 +111,7 @@ export function CheckoutForm({
           <span>Merchandise</span>
           <span className="text-lg font-extrabold">{money(subtotal)}</span>
         </div>
-        {error ? <p className="mt-3 text-sm text-accent" role="alert">{error}</p> : null}
+        {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
         <button className="btn btn-primary btn-full mt-4" type="submit" disabled={pending}>
           {pending ? "Saving request…" : "Save order request"}
         </button>

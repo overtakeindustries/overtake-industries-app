@@ -27,7 +27,7 @@ export default async function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent" />
         <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-8 pt-16">
           <img src="/brand/logo-white.png" alt="Overtake Industries" className="h-28 w-auto md:h-36" />
-          <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.22em] text-accent [text-shadow:0_1px_10px_rgba(0,0,0,0.95)]">Victorville · Est. May 1, 2025</p>
+          <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.22em] text-accent-bright [text-shadow:0_1px_10px_rgba(0,0,0,0.95)]">Victorville · Est. May 1, 2025</p>
           <h1 className="mt-2 max-w-xl text-5xl font-extrabold leading-[0.92] tracking-tight md:text-7xl">Fuel the movement.</h1>
           <p className="mt-4 max-w-md text-base text-white/80 md:text-lg">Streetwear & gear for the bold. Built for the car scene.</p>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -39,7 +39,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="bg-accent text-black">
+      <div className="bg-accent text-white">
         <p className="mx-auto max-w-6xl px-5 py-3 text-center text-xs font-extrabold uppercase tracking-[0.22em] md:text-sm">
           Pull up · Be seen · Rep your ride
         </p>
@@ -73,7 +73,7 @@ export default async function HomePage() {
             <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Hot drops</p>
             <h2 className="text-3xl font-extrabold">Featured merch</h2>
           </div>
-          <Link href="/shop" className="text-sm font-extrabold uppercase tracking-[0.12em] text-accent">View all</Link>
+          <Link href="/shop" className="text-sm font-extrabold uppercase tracking-[0.12em] text-accent-bright">View all</Link>
         </div>
         <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-2 snap-x snap-mandatory lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
           {featured.map((product) => (
@@ -93,7 +93,7 @@ export default async function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/20" />
         <div className="relative mx-auto flex min-h-[440px] max-w-6xl items-end px-5 py-12">
           <div className="max-w-xl">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-accent">Night meets to city shoots</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-accent-bright">Night meets to city shoots</p>
             <h2 className="mt-2 text-5xl font-extrabold leading-none">Pull up. Be seen.</h2>
             <p className="mt-4 text-base leading-relaxed text-white/85">
               From night meets to city shoots, we create moments that leave a mark. Lock in your slot, rep your ride, and let’s make moves the OTI way.

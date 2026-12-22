@@ -77,7 +77,7 @@ export function CartEditor({ items, loggedIn }: { items: CartLine[]; loggedIn: b
         <p className="mt-3 text-sm text-white/70">
           {loggedIn ? "This bag is saved to your account." : "This bag is saved on this phone. Log in and it moves to your account."}
         </p>
-        {error ? <p className="mt-3 text-sm text-accent" role="alert">{error}</p> : null}
+        {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
         <Link href="/checkout" className="btn btn-primary btn-full mt-5">Request order</Link>
       </aside>
     </div>

@@ -76,7 +76,7 @@ export function RsvpControls({
       {sample ? (
         <p className="mt-1 text-sm text-white/50">This is a sample listing. Saving Going or Interested does not reserve a spot at a real event.</p>
       ) : null}
-      {error ? <p className="mt-2 text-sm text-accent" role="alert">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-danger" role="alert">{error}</p> : null}
     </div>
   );
 }
