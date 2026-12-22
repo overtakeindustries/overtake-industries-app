@@ -30,6 +30,10 @@ export function LegalPage({
         <Link href="/terms" className="font-bold text-white underline">
           Terms
         </Link>
+        {" · "}
+        <Link href="/contact" className="font-bold text-white underline">
+          Contact
+        </Link>
       </p>
     </article>
   );

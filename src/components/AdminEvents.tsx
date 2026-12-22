@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { eventParts, isoToPacificInputs, rsvpWhen } from "@/lib/format";
-import type { AdminAttendee, AdminEvent } from "@/lib/types";
+import type { AdminAttendee, AdminEvent, GalleryImage, VendorApplication, WaitlistEntry } from "@/lib/types";
 
 type FormState = {
   title: string;
@@ -17,6 +17,15 @@ type FormState = {
   flyer: string;
   featured: boolean;
   isSample: boolean;
+  published: boolean;
+  capacity: string;
+  admissionType: "free" | "paid";
+  gaPrice: string;
+  vipPrice: string;
+  gaLabel: string;
+  vipLabel: string;
+  vendorRegistrationOpen: boolean;
+  rules: string;
 };
 
 const emptyForm: FormState = {
@@ -32,6 +41,15 @@ const emptyForm: FormState = {
   flyer: "",
   featured: false,
   isSample: false,
+  published: true,
+  capacity: "",
+  admissionType: "free",
+  gaPrice: "",
+  vipPrice: "",
+  gaLabel: "",
+  vipLabel: "",
+  vendorRegistrationOpen: false,
+  rules: "",
 };
 
 function formFromEvent(event: AdminEvent): FormState {
@@ -50,6 +68,15 @@ function formFromEvent(event: AdminEvent): FormState {
     flyer: event.flyer.startsWith("data:") ? "" : event.flyer,
     featured: event.featured,
     isSample: event.isSample,
+    published: event.published,
+    capacity: event.capacity == null ? "" : String(event.capacity),
+    admissionType: event.admissionType,
+    gaPrice: event.gaPriceCents == null ? "" : (event.gaPriceCents / 100).toFixed(2),
+    vipPrice: event.vipPriceCents == null ? "" : (event.vipPriceCents / 100).toFixed(2),
+    gaLabel: event.gaLabel ?? "",
+    vipLabel: event.vipLabel ?? "",
+    vendorRegistrationOpen: event.vendorRegistrationOpen,
+    rules: event.rules ?? "",
   };
 }
 
@@ -79,7 +106,9 @@ function AttendeeGroup({ title, attendees }: { title: string; attendees: AdminAt
               <p className="mt-1 break-all text-sm text-white/70">{attendee.email}</p>
               <p className="mt-1 text-xs font-extrabold uppercase tracking-[0.12em] text-white/45">
                 {attendee.status === "going" ? "Going" : "Interested"}
+                {attendee.checkedInAt ? " · Checked in" : ""}
               </p>
+              {attendee.checkinToken ? <p className="mt-1 break-all text-xs text-white/45">{attendee.checkinToken}</p> : null}
               <p className="mt-1 text-sm text-white/55">{rsvpWhen(attendee.rsvpedAt)}</p>
             </li>
           ))}
@@ -309,9 +338,52 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
             />
           </label>
           {preview ? <img src={preview} alt="" className="aspect-[3/4] w-40 border border-white/10 object-cover" /> : null}
+          <label>
+            <span className="field-label">Capacity</span>
+            <input className="field" inputMode="numeric" value={form.capacity} onChange={(event) => update("capacity", event.target.value)} placeholder="Leave blank for no cap" />
+          </label>
+          <label>
+            <span className="field-label">Admission</span>
+            <select className="field" value={form.admissionType} onChange={(event) => update("admissionType", event.target.value as "free" | "paid")}>
+              <option value="free">Free</option>
+              <option value="paid">Paid</option>
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label>
+              <span className="field-label">GA label</span>
+              <input className="field" value={form.gaLabel} onChange={(event) => update("gaLabel", event.target.value)} placeholder="General Admission" />
+            </label>
+            <label>
+              <span className="field-label">GA price</span>
+              <input className="field" inputMode="decimal" value={form.gaPrice} onChange={(event) => update("gaPrice", event.target.value)} placeholder="0.00" />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label>
+              <span className="field-label">VIP label</span>
+              <input className="field" value={form.vipLabel} onChange={(event) => update("vipLabel", event.target.value)} placeholder="VIP" />
+            </label>
+            <label>
+              <span className="field-label">VIP price</span>
+              <input className="field" inputMode="decimal" value={form.vipPrice} onChange={(event) => update("vipPrice", event.target.value)} placeholder="0.00" />
+            </label>
+          </div>
+          <label>
+            <span className="field-label">Event rules</span>
+            <textarea className="field min-h-24 py-3" value={form.rules} onChange={(event) => update("rules", event.target.value)} />
+          </label>
           <label className="flex min-h-12 items-center gap-3 text-sm font-bold">
             <input type="checkbox" checked={form.featured} onChange={(event) => update("featured", event.target.checked)} />
             Featured on the home page
+          </label>
+          <label className="flex min-h-12 items-center gap-3 text-sm font-bold">
+            <input type="checkbox" checked={form.published} onChange={(event) => update("published", event.target.checked)} />
+            Published on public pages
+          </label>
+          <label className="flex min-h-12 items-center gap-3 text-sm font-bold">
+            <input type="checkbox" checked={form.vendorRegistrationOpen} onChange={(event) => update("vendorRegistrationOpen", event.target.checked)} />
+            Vendor registration open
           </label>
           <label className="flex min-h-12 items-center gap-3 text-sm font-bold">
             <input type="checkbox" checked={form.isSample} onChange={(event) => update("isSample", event.target.checked)} />
@@ -343,12 +415,14 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
                       <div className="flex flex-wrap gap-2">
                         {event.isSample ? <span className="sample-badge">Sample</span> : <span className="featured-badge">Real</span>}
                         {event.featured ? <span className="featured-badge">Featured</span> : null}
+                        {event.isSample ? null : event.published ? <span className="featured-badge">Published</span> : <span className="sample-badge">Unpublished</span>}
+                        {event.canceledAt ? <span className="sample-badge">Canceled</span> : null}
                       </div>
                       <h3 className="mt-2 text-lg font-extrabold leading-tight">{event.title}</h3>
                       <p className="mt-1 text-sm text-white/65">{when.full}</p>
                       <p className="text-sm text-white/65">{event.locationName}</p>
                       <p className="mt-2 text-xs font-extrabold uppercase tracking-[0.12em] text-white/50">
-                        Going {event.goingCount} · Interested {event.interestedCount}
+                        Going {event.goingCount} · Interested {event.interestedCount} · Waitlist {event.waitlistCount} · Checked in {event.checkedInCount}
                       </p>
                     </div>
                   </div>
@@ -370,6 +444,7 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
                       />
                     </div>
                   ) : null}
+                  <AdminEventTools event={event} onChanged={refresh} />
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <button type="button" className="btn btn-ghost" onClick={() => startEdit(event)}>
                       Edit
@@ -390,6 +465,207 @@ export function AdminEvents({ initialEvents }: { initialEvents: AdminEvent[] }) 
           </ul>
         )}
       </section>
+    </div>
+  );
+}
+
+function AdminEventTools({ event, onChanged }: { event: AdminEvent; onChanged: () => Promise<void> }) {
+  const [open, setOpen] = useState<"waitlist" | "vendors" | "gallery" | "cancel" | null>(null);
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
+  const [vendors, setVendors] = useState<VendorApplication[]>([]);
+  const [gallery, setGallery] = useState<GalleryImage[]>([]);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function load(kind: "waitlist" | "vendors" | "gallery") {
+    setError("");
+    setOpen(kind);
+    if (kind === "waitlist") {
+      const response = await fetch(`/api/admin/events/${event.id}/waitlist`);
+      const data = (await response.json()) as { waitlist?: WaitlistEntry[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load waitlist.");
+      setWaitlist(data.waitlist ?? []);
+    }
+    if (kind === "vendors") {
+      const response = await fetch(`/api/admin/events/${event.id}/vendors`);
+      const data = (await response.json()) as { applications?: VendorApplication[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load vendor applications.");
+      setVendors(data.applications ?? []);
+    }
+    if (kind === "gallery") {
+      const response = await fetch(`/api/admin/events/${event.id}/gallery`);
+      const data = (await response.json()) as { images?: GalleryImage[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load gallery.");
+      setGallery(data.images ?? []);
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className="btn btn-ghost" onClick={() => load("waitlist").catch((loadError) => setError(loadError.message))}>
+          Waitlist
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => load("vendors").catch((loadError) => setError(loadError.message))}>
+          Vendors
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => load("gallery").catch((loadError) => setError(loadError.message))}>
+          Gallery
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => setOpen(open === "cancel" ? null : "cancel")}>
+          Cancel event
+        </button>
+      </div>
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {notice ? <p className="text-sm text-white/80">{notice}</p> : null}
+      {open === "waitlist" ? (
+        <div className="border border-white/10 bg-[#0d0d0d] p-3">
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/50">Waitlist {waitlist.length}</p>
+          {waitlist.length === 0 ? <p className="mt-2 text-sm text-white/60">No waitlist signups yet.</p> : null}
+          <ul className="mt-2 space-y-2">
+            {waitlist.map((entry) => (
+              <li key={entry.id} className="text-sm">
+                <p className="font-bold">{entry.name}</p>
+                <p className="break-all text-white/65">{entry.email}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {open === "vendors" ? (
+        <div className="border border-white/10 bg-[#0d0d0d] p-3">
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/50">Vendor applications {vendors.length}</p>
+          {vendors.length === 0 ? <p className="mt-2 text-sm text-white/60">No vendor applications yet.</p> : null}
+          <ul className="mt-2 space-y-3">
+            {vendors.map((application) => (
+              <li key={application.id} className="text-sm">
+                <p className="font-bold">{application.businessName}</p>
+                <p>{application.name} · {application.email}</p>
+                <p className="mt-1 text-white/65">{application.details}</p>
+                <p className="mt-1 text-xs uppercase tracking-[0.12em] text-white/45">{application.status}</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={async () => {
+                      const response = await fetch(`/api/admin/events/${event.id}/vendors`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ applicationId: application.id, status: "approved" }),
+                      });
+                      const data = (await response.json()) as { applications?: VendorApplication[] };
+                      setVendors(data.applications ?? vendors);
+                    }}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={async () => {
+                      const response = await fetch(`/api/admin/events/${event.id}/vendors`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ applicationId: application.id, status: "declined" }),
+                      });
+                      const data = (await response.json()) as { applications?: VendorApplication[] };
+                      setVendors(data.applications ?? vendors);
+                    }}
+                  >
+                    Decline
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {open === "gallery" ? (
+        <div className="border border-white/10 bg-[#0d0d0d] p-3">
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/50">Gallery {gallery.length}</p>
+          <input
+            className="field mt-3 py-3"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={async (change) => {
+              const file = change.target.files?.[0];
+              if (!file) return;
+              setPending(true);
+              setError("");
+              try {
+                const image = await readFileAsDataUrl(file);
+                const response = await fetch(`/api/admin/events/${event.id}/gallery`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ image }),
+                });
+                const data = (await response.json()) as { images?: GalleryImage[]; error?: string };
+                if (!response.ok) throw new Error(data.error || "Could not save that photo.");
+                setGallery(data.images ?? []);
+                await onChanged();
+              } catch (uploadError) {
+                setError(uploadError instanceof Error ? uploadError.message : "Could not save that photo.");
+              } finally {
+                setPending(false);
+              }
+            }}
+          />
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {gallery.map((image) => (
+              <button
+                key={image.id}
+                type="button"
+                className="border border-white/10"
+                onClick={async () => {
+                  const response = await fetch(`/api/admin/events/${event.id}/gallery?imageId=${image.id}`, { method: "DELETE" });
+                  const data = (await response.json()) as { images?: GalleryImage[] };
+                  setGallery(data.images ?? []);
+                  await onChanged();
+                }}
+              >
+                <img src={image.image} alt="" className="aspect-square w-full object-cover" />
+              </button>
+            ))}
+          </div>
+          {pending ? <p className="mt-2 text-sm text-white/60">Saving photo…</p> : null}
+        </div>
+      ) : null}
+      {open === "cancel" ? (
+        <div className="border border-white/10 bg-[#0d0d0d] p-3">
+          <label>
+            <span className="field-label">Cancellation message</span>
+            <textarea className="field min-h-20 py-3" value={message} onChange={(eventChange) => setMessage(eventChange.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="btn btn-danger btn-full mt-3"
+            disabled={pending}
+            onClick={async () => {
+              setPending(true);
+              setError("");
+              try {
+                const response = await fetch(`/api/admin/events/${event.id}/cancel`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ message }),
+                });
+                const data = (await response.json()) as { error?: string; message?: string };
+                if (!response.ok) throw new Error(data.error || "Could not cancel that event.");
+                setNotice(data.message || "Event canceled.");
+                await onChanged();
+              } catch (cancelError) {
+                setError(cancelError instanceof Error ? cancelError.message : "Could not cancel that event.");
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            Confirm cancel and notify attendees
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

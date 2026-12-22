@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
-  description: "How Overtake Industries LLC collects, uses, and deletes account, bag, RSVP, reminder, notification, and order-request data.",
+  description: "How Overtake Industries LLC collects, uses, and deletes account, RSVP, waitlist, notification, contact, and order data.",
   path: "/privacy",
 });
 
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Information we collect">
-        <p>We collect only what the app needs to run accounts, bags, RSVPs, event notifications, and order requests.</p>
+        <p>We collect only what the app needs to run accounts, bags, RSVPs, waitlists, event notifications, contact submissions, vendor applications, and order requests.</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <strong className="text-white">Accounts.</strong> Name, email address, and a password hash. We do not store the plain password.
@@ -35,13 +35,22 @@ export default function PrivacyPage() {
             <strong className="text-white">Bags.</strong> The styles and quantities you add, tied to a guest cookie before login or to your account after login.
           </li>
           <li>
-            <strong className="text-white">RSVPs.</strong> Whether you mark an event Going or Interested, linked to your account. If you mark Interested, we may send one reminder email about 3 days before a real event, unless you unsubscribe.
+            <strong className="text-white">RSVPs and waitlists.</strong> Whether you mark an event Going or Interested, a check-in token for Going RSVPs, and waitlist name/email if an event is full. If you mark Interested, we may send one reminder email about 3 days before a real event, unless you unsubscribe.
           </li>
           <li>
             <strong className="text-white">Event notifications.</strong> The email address you submit to Get Event Notifications, used for official announcements and upcoming experiences.
           </li>
           <li>
+            <strong className="text-white">Contact submissions.</strong> Name, email, inquiry category, and message sent through Contact Us.
+          </li>
+          <li>
+            <strong className="text-white">Vendor applications.</strong> Name, email, business name, optional phone, and booth details when you apply for an event.
+          </li>
+          <li>
             <strong className="text-white">Order requests.</strong> Name, email, optional phone number, shipping address, and the items in the bag. This app does not collect card numbers or charge a card.
+          </li>
+          <li>
+            <strong className="text-white">Future checkout and analytics.</strong> If Shopify checkout or optional analytics are connected later, those services will process payment or usage data under their own terms. This policy will be updated before that data is collected here.
           </li>
           <li>
             <strong className="text-white">Technical data.</strong> Session and guest cookies, and basic server logs needed to keep the site running.
@@ -54,11 +63,12 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Create and keep you signed in to your account</li>
           <li>Save your bag and move a guest bag onto your account after login</li>
-          <li>Save RSVPs and show them on your account page</li>
+          <li>Save RSVPs, waitlist entries, and digital check-in passes</li>
           <li>Send one pre-event reminder email when you RSVP Interested, and honor unsubscribe requests</li>
           <li>Save event notification emails and send official announcements</li>
+          <li>Save contact submissions and vendor applications so the owner can reply</li>
           <li>Save order requests and show your order history</li>
-          <li>Let admin accounts manage events and notification subscribers</li>
+          <li>Let admin accounts manage events, inquiries, and notification subscribers</li>
           <li>Respond if you email us about your data</li>
         </ul>
         <p>We do not sell your personal information. We do not use this app for third-party advertising profiles.</p>

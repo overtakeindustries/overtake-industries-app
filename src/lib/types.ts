@@ -52,6 +52,8 @@ export type CartSnapshot = {
   count: number;
 };
 
+export type AdmissionType = "free" | "paid";
+
 export type EventItem = {
   id: number;
   slug: string;
@@ -65,11 +67,27 @@ export type EventItem = {
   flyer: string;
   isSample: boolean;
   featured: boolean;
+  published: boolean;
+  capacity: number | null;
+  admissionType: AdmissionType;
+  gaPriceCents: number | null;
+  vipPriceCents: number | null;
+  gaLabel: string | null;
+  vipLabel: string | null;
+  vendorRegistrationOpen: boolean;
+  rules: string | null;
+  canceledAt: string | null;
+  cancelMessage: string | null;
+  goingCount: number;
+  remainingSpots: number | null;
 };
 
 export type AdminEvent = EventItem & {
-  goingCount: number;
   interestedCount: number;
+  waitlistCount: number;
+  vendorCount: number;
+  galleryCount: number;
+  checkedInCount: number;
 };
 
 export type EventInput = {
@@ -83,6 +101,15 @@ export type EventInput = {
   flyer: string;
   isSample: boolean;
   featured: boolean;
+  published: boolean;
+  capacity: number | null;
+  admissionType: AdmissionType;
+  gaPriceCents: number | null;
+  vipPriceCents: number | null;
+  gaLabel: string | null;
+  vipLabel: string | null;
+  vendorRegistrationOpen: boolean;
+  rules: string | null;
 };
 
 export type RsvpStatus = "going" | "interested";
@@ -93,11 +120,15 @@ export type AdminAttendee = {
   email: string;
   status: RsvpStatus;
   rsvpedAt: string;
+  checkinToken: string | null;
+  checkedInAt: string | null;
 };
 
 export type SavedRsvp = {
   status: RsvpStatus;
   event: EventItem;
+  checkinToken: string | null;
+  checkedInAt: string | null;
 };
 
 export type DueEventReminder = {
@@ -123,6 +154,73 @@ export type EventNotificationSubscriber = {
   id: number;
   email: string;
   createdAt: string;
+};
+
+export type ContactSubmission = {
+  id: number;
+  name: string;
+  email: string;
+  category: string;
+  message: string;
+  createdAt: string;
+  readAt: string | null;
+  resolvedAt: string | null;
+};
+
+export type WaitlistEntry = {
+  id: number;
+  eventId: number;
+  userId: number | null;
+  name: string;
+  email: string;
+  createdAt: string;
+};
+
+export type VendorApplication = {
+  id: number;
+  eventId: number;
+  name: string;
+  email: string;
+  businessName: string;
+  phone: string | null;
+  details: string;
+  status: string;
+  createdAt: string;
+};
+
+export type GalleryImage = {
+  id: number;
+  eventId: number;
+  image: string;
+  caption: string | null;
+  createdAt: string;
+};
+
+export type AdminCustomer = {
+  id: number;
+  name: string;
+  email: string;
+  createdAt: string;
+  rsvpCount: number;
+  orderCount: number;
+};
+
+export type AdminOverview = {
+  accounts: number;
+  publishedEvents: number;
+  rsvps: number;
+  waitlists: number;
+  subscribers: number;
+  inquiries: number;
+  vendorApplications: number;
+};
+
+export type CheckinPass = {
+  token: string;
+  eventTitle: string;
+  eventSlug: string;
+  attendeeName: string;
+  checkedInAt: string | null;
 };
 
 export type OrderItem = {

@@ -1,10 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { isAdminEmail } from "@/lib/admin";
 import { authenticate, createSession } from "@/lib/auth";
 import { SESSION_COOKIE, requestProtocol, sessionCookieOptions } from "@/lib/cookies";
 import { mergeGuestCart } from "@/lib/db";
 import { jsonError, readJson } from "@/lib/http";
 import { getViewer } from "@/lib/identity";
+import { createTwoFactorChallenge, getAdminTotp } from "@/lib/records";
 import { parseLogin } from "@/lib/validate";
 
 export async function POST(request: Request) {
@@ -13,6 +15,13 @@ export async function POST(request: Request) {
   try {
     const user = await authenticate(parsed.email, parsed.password);
     if (!user) return NextResponse.json({ error: "Email or password doesn't match." }, { status: 401 });
+    if (isAdminEmail(user.email)) {
+      const totp = await getAdminTotp(user.id);
+      if (totp && Number(totp.enabled) === 1) {
+        const challenge = await createTwoFactorChallenge(user.id);
+        return NextResponse.json({ ok: true, twoFactorRequired: true, challenge });
+      }
+    }
     const viewer = await getViewer();
     await mergeGuestCart(user.id, viewer.guestToken);
     const token = await createSession(user.id);

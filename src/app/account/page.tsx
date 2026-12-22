@@ -50,6 +50,11 @@ export default async function AccountPage() {
                     <p className="text-sm text-white/60">{when.full}</p>
                   </div>
                   <span className="border border-white/20 px-2 py-1 text-xs font-extrabold uppercase tracking-[0.12em]">{rsvp.status === "going" ? "Going" : "Interested"}</span>
+                  {rsvp.status === "going" && rsvp.checkinToken ? (
+                    <Link href={`/events/${rsvp.event.slug}`} className="text-xs font-bold text-accent-bright">
+                      View pass
+                    </Link>
+                  ) : null}
                 </li>
               );
             })}

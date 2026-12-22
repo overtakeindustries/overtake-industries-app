@@ -11,8 +11,11 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   try {
     const status = await setRsvp(user.id, parsed.eventId, parsed.status);
-    return NextResponse.json({ ok: true, status });
+    return NextResponse.json({ ok: true, status, waitlist: false });
   } catch (error) {
+    if (error instanceof Error && error.message.includes("waitlist")) {
+      return NextResponse.json({ error: error.message, waitlist: true }, { status: 409 });
+    }
     return jsonError(error, "Could not save that RSVP.");
   }
 }

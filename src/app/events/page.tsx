@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyEvents } from "@/components/EmptyEvents";
 import { RsvpControls } from "@/components/RsvpControls";
-import { listUpcomingEvents, listUserRsvps } from "@/lib/db";
+import { listPastEvents, listUpcomingEvents, listUserRsvps } from "@/lib/db";
 import { eventParts } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
 import { pageMetadata } from "@/lib/seo";
@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function EventsPage() {
-  const [events, viewer] = await Promise.all([listUpcomingEvents(), getViewer()]);
+  const [events, pastEvents, viewer] = await Promise.all([listUpcomingEvents(), listPastEvents(), getViewer()]);
   const saved = viewer.user ? await listUserRsvps(viewer.user.id) : [];
   const rsvpByEvent = new Map(saved.map((item) => [item.event.id, item.status]));
 
@@ -47,6 +47,11 @@ export default async function EventsPage() {
                     </h2>
                     <p className="mt-2 text-sm text-white/70">{when.full}</p>
                     <p className="text-sm text-white/70">{event.locationName}</p>
+                    {event.remainingSpots != null ? (
+                      <p className="mt-1 text-sm text-white/60">
+                        {event.remainingSpots} {event.remainingSpots === 1 ? "spot" : "spots"} remaining
+                      </p>
+                    ) : null}
                     <p className="mt-2 text-sm text-white/55">{event.summary}</p>
                     <div className="mt-4">
                       <RsvpControls eventId={event.id} slug={event.slug} initial={rsvp} loggedIn={Boolean(viewer.user)} />
@@ -58,6 +63,24 @@ export default async function EventsPage() {
           </div>
         </>
       )}
+      {pastEvents.length > 0 ? (
+        <section className="mt-12">
+          <h2 className="text-3xl font-extrabold">Previous events</h2>
+          <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
+            {pastEvents.map((event) => (
+              <li key={event.slug} className="py-4">
+                <Link href={`/events/${event.slug}`} className="font-bold">
+                  {event.title}
+                </Link>
+                <p className="text-sm text-white/60">
+                  {eventParts(event.startsAt).full}
+                  {event.canceledAt ? " · Canceled" : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
