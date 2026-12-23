@@ -44,11 +44,11 @@ export default function TermsPage() {
         <p>You must provide accurate account details and keep your password private. You are responsible for activity on your account. We may suspend or close an account that is used to abuse the app, other people, or the brand.</p>
       </LegalSection>
 
-      <LegalSection title="Bags and order requests">
+      <LegalSection title="Bags and checkout">
         <p>
-          Adding items to the bag saves a selection. Checkout in this app saves an order request only. It does not charge a card, take payment, or ship merch. An order request is not a completed purchase. To buy now, use the live shop.
+          Adding items to the bag saves a selection. Checkout continues on Shopify, which charges the card, calculates shipping and tax, and sends the confirmation email.
         </p>
-        <p>Product names, photos, and prices shown here are a selection from the public OTI shop and may change.</p>
+        <p>Product names, photos, prices, and availability come from the live OTI catalog and may change.</p>
       </LegalSection>
 
       <LegalSection title="Events and RSVPs">

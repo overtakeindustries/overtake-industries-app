@@ -481,6 +481,80 @@ const PHASE3_TABLES_POSTGRES = `
     CREATE INDEX IF NOT EXISTS idx_gallery_event ON event_gallery_images(event_id);
 `;
 
+const PHASE2_TABLES_SQLITE = `
+    CREATE TABLE IF NOT EXISTS product_reviews (
+      id INTEGER PRIMARY KEY,
+      product_handle TEXT NOT NULL,
+      product_id TEXT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+      body TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'approved',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS wishlist_items (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_handle TEXT NOT NULL,
+      product_id TEXT,
+      product_name TEXT NOT NULL,
+      image TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (user_id, product_handle)
+    );
+    CREATE TABLE IF NOT EXISTS back_in_stock_requests (
+      id INTEGER PRIMARY KEY,
+      product_handle TEXT NOT NULL,
+      product_id TEXT,
+      variant_id TEXT NOT NULL,
+      variant_title TEXT NOT NULL,
+      email TEXT NOT NULL,
+      user_id INTEGER,
+      created_at TEXT NOT NULL,
+      UNIQUE (email, variant_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_reviews_handle ON product_reviews(product_handle);
+    CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist_items(user_id);
+    CREATE INDEX IF NOT EXISTS idx_back_in_stock_created ON back_in_stock_requests(created_at);
+`;
+
+const PHASE2_TABLES_POSTGRES = `
+    CREATE TABLE IF NOT EXISTS product_reviews (
+      id SERIAL PRIMARY KEY,
+      product_handle TEXT NOT NULL,
+      product_id TEXT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+      body TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'approved',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS wishlist_items (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_handle TEXT NOT NULL,
+      product_id TEXT,
+      product_name TEXT NOT NULL,
+      image TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (user_id, product_handle)
+    );
+    CREATE TABLE IF NOT EXISTS back_in_stock_requests (
+      id SERIAL PRIMARY KEY,
+      product_handle TEXT NOT NULL,
+      product_id TEXT,
+      variant_id TEXT NOT NULL,
+      variant_title TEXT NOT NULL,
+      email TEXT NOT NULL,
+      user_id INTEGER,
+      created_at TEXT NOT NULL,
+      UNIQUE (email, variant_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_reviews_handle ON product_reviews(product_handle);
+    CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist_items(user_id);
+    CREATE INDEX IF NOT EXISTS idx_back_in_stock_created ON back_in_stock_requests(created_at);
+`;
+
 async function migrate(sql: SqlClient) {
   if (usingPostgres()) {
     await sql.exec(POSTGRES_SCHEMA);
@@ -508,6 +582,7 @@ async function migrate(sql: SqlClient) {
       )
     `);
     await sql.exec(PHASE3_TABLES_POSTGRES);
+    await sql.exec(PHASE2_TABLES_POSTGRES);
     await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
     return;
   }
@@ -536,6 +611,7 @@ async function migrate(sql: SqlClient) {
     )
   `);
   await sql.exec(PHASE3_TABLES_SQLITE);
+  await sql.exec(PHASE2_TABLES_SQLITE);
   await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
 }
 

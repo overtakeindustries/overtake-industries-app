@@ -45,11 +45,7 @@ export function Shell({
               <li><Link href="/order-tracking" className="inline-flex min-h-10 items-center hover:text-accent-bright">Order tracking</Link></li>
               <li><Link href="/#notify" className="inline-flex min-h-10 items-center hover:text-accent-bright">Event notifications</Link></li>
               <li><Link href="/account" className="inline-flex min-h-10 items-center hover:text-accent-bright">Your account</Link></li>
-              <li>
-                <a href="https://overtakeindustries.store" className="inline-flex min-h-10 items-center hover:text-accent-bright" target="_blank" rel="noreferrer">
-                  Live shop
-                </a>
-              </li>
+              <li><Link href="/cart" className="inline-flex min-h-10 items-center hover:text-accent-bright">Bag</Link></li>
             </ul>
           </div>
           <div>

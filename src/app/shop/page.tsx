@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
 import { CATEGORIES, categoryLabel } from "@/lib/categories";
-import { listProducts } from "@/lib/db";
+import { listShopProducts } from "@/lib/catalog";
+import { wishlistHandles } from "@/lib/commerce";
+import { getViewer } from "@/lib/identity";
+import { isShopifyConfigured } from "@/lib/shopify";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -13,7 +16,8 @@ export const metadata: Metadata = pageMetadata({
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const { category } = await searchParams;
-  const all = await listProducts();
+  const [{ user }, all] = await Promise.all([getViewer(), listShopProducts()]);
+  const saved = user ? await wishlistHandles(user.id) : new Set<string>();
   const known = CATEGORIES.find((item) => item.id === category);
   const invalid = Boolean(category) && !known;
   const products = known ? all.filter((product) => product.category === known.id) : invalid ? [] : all;
@@ -26,11 +30,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Merch</p>
         <h1 className="text-4xl font-extrabold">Shop</h1>
         <p className="mt-2 max-w-xl text-sm text-white/65">
-          A selection of names, prices, and photos from the public Overtake Industries shop. Checkout here saves an order request and does not charge a card.{" "}
-          <a href="https://overtakeindustries.store" className="font-bold text-white underline" target="_blank" rel="noreferrer">
-            Buy on the live shop
-          </a>
-          .
+          {isShopifyConfigured()
+            ? "Live OTI merchandise, pricing, and availability from the shop catalog. Add a style to your bag and check out when you are ready."
+            : "OTI merchandise from the current catalog. Connect the shop to load live pricing, availability, and checkout."}
         </p>
       </div>
       <div className="sticky top-[var(--header-h)] z-30 border-b border-white/10 bg-ink/95 backdrop-blur">
@@ -56,7 +58,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         ) : (
           <div className="grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 lg:grid-cols-4">
             {products.map((product) => (
-              <ProductCard key={product.slug} product={product} />
+              <ProductCard key={product.slug} product={product} saved={saved.has(product.slug)} loggedIn={Boolean(user)} />
             ))}
           </div>
         )}

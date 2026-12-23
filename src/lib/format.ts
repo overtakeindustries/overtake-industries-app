@@ -1,13 +1,13 @@
-export function money(cents: number) {
+export function money(cents: number, currency = "USD") {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "USD",
+    currency,
   }).format(cents / 100);
 }
 
-export function priceRange(minCents: number, maxCents: number) {
-  if (minCents === maxCents) return money(minCents);
-  return `From ${money(minCents)}`;
+export function priceRange(minCents: number, maxCents: number, currency = "USD") {
+  if (minCents === maxCents) return money(minCents, currency);
+  return `From ${money(minCents, currency)}`;
 }
 
 export function variantLabel(variant: { color: string | null; size: string | null }) {

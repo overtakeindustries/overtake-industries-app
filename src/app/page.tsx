@@ -4,7 +4,9 @@ import { EmptyEvents } from "@/components/EmptyEvents";
 import { EventNotifyForm } from "@/components/EventNotifyForm";
 import { ProductCard } from "@/components/ProductCard";
 import { RsvpControls } from "@/components/RsvpControls";
-import { getRsvp, hasUpcomingPublishedEvent, listProducts, listUpcomingEvents } from "@/lib/db";
+import { listFeaturedShopProducts } from "@/lib/catalog";
+import { wishlistHandles } from "@/lib/commerce";
+import { getRsvp, hasUpcomingPublishedEvent, listUpcomingEvents } from "@/lib/db";
 import { eventParts } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
 import { getSiteContent } from "@/lib/records";
@@ -18,14 +20,14 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function HomePage() {
-  const [products, upcomingEvents, hasUpcoming, viewer, content] = await Promise.all([
-    listProducts(),
+  const [featured, upcomingEvents, hasUpcoming, viewer, content] = await Promise.all([
+    listFeaturedShopProducts(),
     listUpcomingEvents(),
     hasUpcomingPublishedEvent(),
     getViewer(),
     getSiteContent(),
   ]);
-  const featured = products.filter((product) => product.featured);
+  const saved = viewer.user ? await wishlistHandles(viewer.user.id) : new Set<string>();
   const nextEvent = upcomingEvents[0] ?? null;
   const when = nextEvent ? eventParts(nextEvent.startsAt) : null;
   const rsvp = viewer.user && nextEvent ? await getRsvp(viewer.user.id, nextEvent.id) : null;
@@ -84,7 +86,7 @@ export default async function HomePage() {
         <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-2 snap-x snap-mandatory lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
           {featured.map((product) => (
             <div key={product.slug} className="w-[72%] shrink-0 snap-start sm:w-[42%] lg:w-auto">
-              <ProductCard product={product} />
+              <ProductCard product={product} saved={saved.has(product.slug)} loggedIn={Boolean(viewer.user)} />
             </div>
           ))}
         </div>

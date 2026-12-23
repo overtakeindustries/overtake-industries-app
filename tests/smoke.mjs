@@ -169,27 +169,41 @@ async function main() {
   assert.equal(duplicateBody.alreadySubscribed, true);
 
   const guest = new Jar();
-  const blackline = variantId("oti-blackline-tee", { size: "M" });
-  const added = await guest.fetch("/api/cart", json({ variantId: blackline.id, qty: 1 }));
-  assert.equal(added.status, 200, await added.clone().text());
-  const addedBody = await added.json();
-  assert.equal(addedBody.count, 1);
-  assert.equal(addedBody.items[0].name, "OTI Blackline Tee");
+  const shopifyReady = Boolean(process.env.SHOPIFY_STORE_DOMAIN && process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN);
+  if (shopifyReady) {
+    const detail = await fetch(
+      `https://${process.env.SHOPIFY_STORE_DOMAIN.replace(/^https?:\/\//, "")}/api/${process.env.SHOPIFY_STOREFRONT_API_VERSION || "2025-01"}/graphql.json`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Shopify-Storefront-Access-Token": process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+        },
+        body: JSON.stringify({
+          query: `{ product(handle: "oti-blackline-tee") { variants(first: 20) { edges { node { id availableForSale selectedOptions { name value } } } } } }`,
+        }),
+      },
+    );
+    const detailBody = await detail.json();
+    const variant = detailBody.data.product.variants.edges.map((edge) => edge.node).find((node) => node.availableForSale);
+    const added = await guest.fetch("/api/cart", json({ merchandiseId: variant.id, qty: 1 }));
+    assert.equal(added.status, 200, await added.clone().text());
+    const addedBody = await added.json();
+    assert.equal(addedBody.count, 1);
+    assert.equal(addedBody.items[0].name, "OTI Blackline Tee");
+    const persisted = await guest.fetch("/api/cart");
+    assert.equal((await persisted.json()).count, 1, "guest bag survives a new request");
+    const cartPage = await guest.fetch("/cart");
+    assert.match(await cartPage.text(), /OTI Blackline Tee/);
+  } else {
+    const added = await guest.fetch("/api/cart", json({ merchandiseId: "gid://shopify/ProductVariant/1", qty: 1 }));
+    assert.equal(added.status, 503);
+  }
   assert.ok(guest.cookies.has("oti_guest"), "guest cookie set");
-
-  const persisted = await guest.fetch("/api/cart");
-  const persistedBody = await persisted.json();
-  assert.equal(persistedBody.count, 1, "guest bag survives a new request");
-
-  const cartPage = await guest.fetch("/cart");
-  assert.match(await cartPage.text(), /OTI Blackline Tee/);
 
   const signup = await guest.fetch("/api/auth/signup", json({ name: "Test Driver", email, password: "wide-open-1" }));
   assert.equal(signup.status, 200, await signup.clone().text());
   assert.ok(guest.cookies.has("oti_session"));
-  const afterSignup = await guest.fetch("/api/cart");
-  const afterSignupBody = await afterSignup.json();
-  assert.equal(afterSignupBody.count, 1, "bag merges onto the new account");
 
   const account = await guest.fetch("/account");
   assert.equal(account.status, 200);
@@ -200,36 +214,16 @@ async function main() {
   const loggedOutRsvp = await fetch(`${base}/api/rsvp`, json({ eventId: 1, status: "going" }));
   assert.equal(loggedOutRsvp.status, 401);
 
-  const checkout = await guest.fetch(
-    "/api/checkout",
-    json({
-      name: "Test Driver",
-      email,
-      phone: "",
-      line1: "1 Sample Street",
-      city: "Victorville",
-      state: "CA",
-      zip: "92392",
-    }),
-  );
-  assert.equal(checkout.status, 200, await checkout.clone().text());
-  const order = await checkout.json();
-  assert.match(order.publicId, /^OTI-/);
-  assert.equal(order.redirectUrl, null);
+  const checkout = await guest.fetch("/api/checkout", { method: "POST" });
+  if (shopifyReady) {
+    assert.equal(checkout.status, 200, await checkout.clone().text());
+    assert.match((await checkout.json()).checkoutUrl, /overtakeindustries\.store/);
+  } else {
+    assert.equal(checkout.status, 400);
+  }
 
-  const emptyBag = await guest.fetch("/api/cart");
-  assert.equal((await emptyBag.json()).count, 0);
-
-  const confirmation = await guest.fetch(`/orders/${order.publicId}`);
-  const confirmationHtml = await confirmation.text();
-  assert.match(confirmationHtml, /No card was charged/);
-  assert.match(confirmationHtml, /Order request saved/);
-  assert.match(confirmationHtml, /overtakeindustries\.store/);
-  assert.match(confirmationHtml, /OTI Blackline Tee/);
-  assert.match(confirmationHtml, new RegExp(order.publicId));
-
-  const history = await guest.fetch("/account");
-  assert.match(await history.text(), new RegExp(order.publicId));
+  const checkoutPage = await guest.fetch("/checkout");
+  assert.ok([307, 308, 302].includes(checkoutPage.status));
 
   const logout = await guest.fetch("/api/auth/logout", { method: "POST" });
   assert.equal(logout.status, 200);
@@ -239,7 +233,7 @@ async function main() {
   const relogin = await guest.fetch("/api/auth/login", json({ email, password: "wide-open-1" }));
   assert.equal(relogin.status, 200);
   const historyAgain = await guest.fetch("/account");
-  assert.match(await historyAgain.text(), new RegExp(order.publicId));
+  assert.match(await historyAgain.text(), /Saved merchandise/);
 
   const badLogin = await guest.fetch("/api/auth/login", json({ email, password: "wrong-password" }));
   assert.equal(badLogin.status, 401);
@@ -253,11 +247,6 @@ async function main() {
   const retired = new Jar();
   const retiredLogin = await retired.fetch("/api/auth/login", json({ email: "shopper@overtake.test", password: "overtake-demo" }));
   assert.equal(retiredLogin.status, 401);
-
-  const checkoutPage = await guest.fetch("/checkout");
-  const checkoutHtml = await checkoutPage.text();
-  assert.match(checkoutHtml, /order request/i);
-  assert.match(checkoutHtml, /overtakeindustries\.store/);
 
   const shopperAdmin = await guest.fetch("/admin");
   assert.equal(shopperAdmin.status, 403);
@@ -427,7 +416,7 @@ async function main() {
   assert.doesNotMatch(JSON.stringify(adminEventsBody), /Going Driver/);
   assert.ok(publicEvents().length >= 2);
 
-  console.log("smoke ok", { email, order: order.publicId, price: blackline.price_cents });
+  console.log("smoke ok", { email });
 }
 
 main().catch((error) => {
