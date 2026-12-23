@@ -1,6 +1,6 @@
 # Overtake Industries
 
-Mobile-first shop and events app for Overtake Industries LLC. Shoppers can browse merch, save a bag, create an account, RSVP to published events, sign up for event notifications, and save an order request. No card is charged.
+Mobile-first shop and events app for Overtake Industries LLC. Shoppers can browse merch, save a bag, check out through Shopify, create an account, RSVP to published events, and sign up for event notifications.
 
 ## Run it
 
@@ -33,6 +33,9 @@ Optional, after you are ready to keep accounts and events across restarts:
 - `EMAIL_FROM` — From address for those emails. Defaults to `Overtake Industries <overtakeindustry@gmail.com>`.
 - `CRON_SECRET` — shared secret for `POST /api/cron/event-reminders`. Also signs the one-click Going and Unsubscribe links.
 - `APP_BASE_URL` — public site URL used in reminder links, sitemap, and robots, for example `https://overtake-industries-app.onrender.com`.
+- `SHOPIFY_STORE_DOMAIN` — Storefront domain, for example `overtakeindustries.myshopify.com`.
+- `SHOPIFY_STOREFRONT_ACCESS_TOKEN` — public Storefront API token. Keep it in the host environment, never in git.
+- `SHOPIFY_STOREFRONT_API_VERSION` — optional. Defaults to `2025-01`.
 
 The free Render disk is temporary. Until `DATABASE_URL` is set, accounts, bags, RSVPs, notification emails, and order requests reset when the service restarts. Products seed again automatically.
 
@@ -77,18 +80,15 @@ Real, pulled from the public shop at [overtakeindustries.store](https://overtake
 
 The company site [overtake-industries.com](https://overtake-industries.com) currently returns an expired Squarespace page, so this app does not link visitors there. Colors were not published on that site. This app uses a black field (close to the shop’s dark theme) and a royal blue accent (`#4169E1`) with a brighter blue (`#8EAAFF`) for labels and links on the dark background. Body type is Assistant, the same font as the Shopify theme. Buttons are square, matching that theme.
 
-Checkout in this app saves an order request and stops. It does not take payment or ship merch. Live purchases go through [overtakeindustries.store](https://overtakeindustries.store). Shopify checkout integration is a later phase.
+When the Storefront API is configured, the shop loads live products, the bag uses the Shopify Cart API, and **Proceed to checkout** opens Shopify checkout on [overtakeindustries.store](https://overtakeindustries.store).
 
 When no official upcoming event is published, Home and Events show **THE NEXT EXPERIENCE IS LOADING.** and a Get Event Notifications signup.
 
-## Payments later
+## Shopify checkout
 
-Orders are saved with a payment provider and status so Stripe or Shopify can be added without redesigning checkout. Edit `src/lib/payments.ts`:
+Set `SHOPIFY_STORE_DOMAIN` and `SHOPIFY_STOREFRONT_ACCESS_TOKEN` in the host environment. The app reads those values only from environment variables. Builds and tests still run when they are unset; the shop then falls back to the local catalog and checkout stays unavailable.
 
-- Return a `{ url }` from `createStripeCheckoutSession` when `STRIPE_SECRET_KEY` is set. The shopper is sent to that URL after the order is saved.
-- Or return a `{ url }` from `createShopifyDraftOrder` when `SHOPIFY_STORE_DOMAIN` and `SHOPIFY_ADMIN_TOKEN` are set.
-
-Leave the secrets blank and checkout still completes as an order request. Copy `.env.example` to `.env.local` when you have keys. Nothing in the app reads a key at startup.
+The Storefront token used here can read products, prices, variants, images, availability, recommendations, and carts. It cannot read inventory counts, so the site uses Shopify `availableForSale` for In Stock and Sold Out.
 
 ## Stack
 

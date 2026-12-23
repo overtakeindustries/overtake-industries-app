@@ -33,7 +33,7 @@ export default function ReturnsPage() {
       </LegalSection>
       <LegalSection title="Refunds">
         <p>
-          Approved refunds go back to the original payment method used on the live shop. This app does not collect card payments, so order requests saved here are not charged and do not need a refund.
+          Approved refunds go back to the original payment method used at Shopify checkout.
         </p>
       </LegalSection>
       <LegalSection title="Event tickets">

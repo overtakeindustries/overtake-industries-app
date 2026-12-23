@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
-import { listEvents, listProducts } from "@/lib/db";
+import { listEvents } from "@/lib/db";
+import { listShopProducts } from "@/lib/catalog";
+import { shopProductUrl } from "@/lib/shopify-handles";
 import { siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const [products, events] = await Promise.all([listProducts(), listEvents()]);
+  const [products, events] = await Promise.all([listShopProducts(), listEvents()]);
   const now = new Date();
   return [
     { url: `${base}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
@@ -23,7 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/community-guidelines`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/media-release`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     ...products.map((product) => ({
-      url: `${base}/shop/${product.slug}`,
+      url: shopProductUrl(base, product.slug),
       lastModified: now,
       changeFrequency: "weekly" as const,
       priority: 0.7,

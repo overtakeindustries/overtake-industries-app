@@ -23,3 +23,9 @@ services:
         sync: false
       - key: APP_BASE_URL
         sync: false
+      - key: SHOPIFY_STORE_DOMAIN
+        sync: false
+      - key: SHOPIFY_STOREFRONT_ACCESS_TOKEN
+        sync: false
+      - key: SHOPIFY_STOREFRONT_API_VERSION
+        value: "2025-01"

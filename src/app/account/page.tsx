@@ -3,7 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/LogoutButton";
 import { isAdminEmail } from "@/lib/admin";
+import { listWishlist } from "@/lib/commerce";
 import { listOrders, listUserRsvps } from "@/lib/db";
+import { shopProductPath } from "@/lib/shopify-handles";
 import { eventParts, money, orderDate, paymentLabel } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
 import { pageMetadata } from "@/lib/seo";
@@ -17,7 +19,7 @@ export const metadata: Metadata = pageMetadata({
 export default async function AccountPage() {
   const { user } = await getViewer();
   if (!user) redirect("/login?next=/account");
-  const [orders, rsvps] = await Promise.all([listOrders(user.id), listUserRsvps(user.id)]);
+  const [orders, rsvps, saved] = await Promise.all([listOrders(user.id), listUserRsvps(user.id), listWishlist(user.id)]);
   const admin = isAdminEmail(user.email);
 
   return (
@@ -63,9 +65,29 @@ export default async function AccountPage() {
       </section>
 
       <section className="mt-10">
+        <h2 className="text-2xl font-extrabold">Saved merchandise</h2>
+        {saved.length === 0 ? (
+          <p className="mt-3 text-sm text-white/65">Nothing saved yet. Tap the heart on a product to keep it here.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
+            {saved.map((item) => (
+              <li key={item.id} className="flex items-center gap-3 py-4">
+                <Link href={shopProductPath(item.productHandle)} className="h-16 w-16 shrink-0 border border-white/10 bg-[#2a2a2a]">
+                  <img src={item.image} alt="" className="h-full w-full object-contain" />
+                </Link>
+                <Link href={shopProductPath(item.productHandle)} className="font-bold">
+                  {item.productName}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mt-10">
         <h2 className="text-2xl font-extrabold">Orders</h2>
         {orders.length === 0 ? (
-          <p className="mt-3 text-sm text-white/65">No order requests yet. Checkout in this app saves a summary and does not charge a card.</p>
+          <p className="mt-3 text-sm text-white/65">Paid orders are confirmed by Shopify email after checkout. Older order requests saved in this app still appear here.</p>
         ) : (
           <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
             {orders.map((order) => (

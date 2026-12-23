@@ -172,6 +172,50 @@ textarea.field {
   overflow-wrap: anywhere;
 }
 
+.product-html p + p,
+.product-html ul,
+.product-html ol,
+.product-html table {
+  margin-top: 0.75rem;
+}
+
+.product-html ul,
+.product-html ol {
+  padding-left: 1.15rem;
+}
+
+.product-html ul {
+  list-style: disc;
+}
+
+.product-html ol {
+  list-style: decimal;
+}
+
+.product-html a {
+  color: var(--accent-bright);
+  font-weight: 700;
+}
+
+.product-html h2,
+.product-html h3,
+.product-html h4 {
+  margin-top: 1rem;
+  font-weight: 800;
+}
+
+.product-html table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.product-html th,
+.product-html td {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

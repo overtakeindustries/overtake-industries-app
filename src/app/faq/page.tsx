@@ -27,7 +27,7 @@ const items = [
   {
     question: "Where do I buy OTI merch?",
     answer:
-      "This app can save a bag and an order request. Live paid purchases currently go through overtakeindustries.store. Online checkout in this app will connect through Shopify or another payment setup when that is enabled.",
+      "Browse OTI merch in this app, add a style to your bag, and check out through Shopify. Guest checkout, shipping, tax, and confirmation emails are handled on the Shopify checkout page.",
   },
   {
     question: "How do shipping and returns work?",

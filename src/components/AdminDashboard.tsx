@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AdminBackInStock } from "./AdminBackInStock";
 import { AdminCheckin } from "./AdminCheckin";
 import { AdminCustomers } from "./AdminCustomers";
 import { AdminEvents } from "./AdminEvents";
 import { AdminInquiries } from "./AdminInquiries";
 import { AdminOverview } from "./AdminOverview";
 import { AdminReminders } from "./AdminReminders";
+import { AdminReviews } from "./AdminReviews";
 import { AdminSecurity } from "./AdminSecurity";
 import { AdminSiteContent } from "./AdminSiteContent";
 import { AdminSubscribers } from "./AdminSubscribers";
@@ -19,6 +21,8 @@ const TABS = [
   { id: "inquiries", label: "Inquiries" },
   { id: "subscribers", label: "Subscribers" },
   { id: "customers", label: "Customers" },
+  { id: "reviews", label: "Reviews" },
+  { id: "restock", label: "Restock" },
   { id: "security", label: "Security" },
 ] as const;
 
@@ -69,6 +73,12 @@ export function AdminDashboard({
       </div>
       <div hidden={tab !== "customers"}>
         <AdminCustomers />
+      </div>
+      <div hidden={tab !== "reviews"}>
+        <AdminReviews />
+      </div>
+      <div hidden={tab !== "restock"}>
+        <AdminBackInStock />
       </div>
       <div hidden={tab !== "security"}>
         <AdminSecurity />

@@ -14,7 +14,7 @@ export default function ShippingPage() {
     <LegalPage kicker="Support" title="Shipping Policy" updated="December 22, 2026">
       <LegalSection title="Where orders ship from">
         <p>
-          Overtake Industries LLC sells merchandise through the live shop at overtakeindustries.store. This app can save a bag and an order request, but it does not currently charge a card or ship product on its own.
+          Overtake Industries LLC sells merchandise through this shop. Checkout is completed on Shopify, which charges the card, calculates shipping and tax, and sends the confirmation email.
         </p>
       </LegalSection>
       <LegalSection title="Processing and delivery">

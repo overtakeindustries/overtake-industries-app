@@ -52,6 +52,108 @@ export type CartSnapshot = {
   count: number;
 };
 
+export type ShopImage = {
+  url: string;
+  alt: string;
+};
+
+export type ShopOption = {
+  name: string;
+  value: string;
+};
+
+export type ShopVariant = {
+  id: string;
+  title: string;
+  availableForSale: boolean;
+  selectedOptions: ShopOption[];
+  priceCents: number;
+  compareAtPriceCents: number | null;
+  currencyCode: string;
+  image: ShopImage | null;
+};
+
+export type ShopProductSummary = {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  image: string;
+  imageAlt: string;
+  featured: boolean;
+  availableForSale: boolean;
+  minPriceCents: number;
+  maxPriceCents: number;
+  compareAtPriceCents: number | null;
+  currencyCode: string;
+};
+
+export type ShopProductDetail = ShopProductSummary & {
+  description: string;
+  descriptionHtml: string;
+  images: ShopImage[];
+  options: Array<{ name: string; values: string[] }>;
+  variants: ShopVariant[];
+};
+
+export type ShopCartLine = {
+  lineId: string;
+  merchandiseId: string;
+  qty: number;
+  priceCents: number;
+  lineTotalCents: number;
+  currencyCode: string;
+  name: string;
+  slug: string;
+  image: string;
+  imageAlt: string;
+  variantTitle: string;
+  selectedOptions: ShopOption[];
+  availableForSale: boolean;
+};
+
+export type ShopCart = {
+  id: string | null;
+  checkoutUrl: string | null;
+  items: ShopCartLine[];
+  count: number;
+  subtotalCents: number;
+  currencyCode: string;
+  configured: boolean;
+};
+
+export type ProductReview = {
+  id: number;
+  productHandle: string;
+  productId: string | null;
+  userId: number;
+  authorName: string;
+  rating: number;
+  body: string;
+  status: "approved" | "hidden";
+  createdAt: string;
+};
+
+export type WishlistItem = {
+  id: number;
+  productHandle: string;
+  productId: string | null;
+  productName: string;
+  image: string;
+  createdAt: string;
+};
+
+export type BackInStockRequest = {
+  id: number;
+  productHandle: string;
+  productId: string | null;
+  variantId: string;
+  variantTitle: string;
+  email: string;
+  userId: number | null;
+  createdAt: string;
+};
+
 export type AdmissionType = "free" | "paid";
 
 export type EventItem = {
