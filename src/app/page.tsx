@@ -56,9 +56,16 @@ export default async function HomePage() {
           </p>
           <h1 className="mt-2 max-w-xl text-5xl font-extrabold leading-[0.92] tracking-tight md:text-7xl">{content.heroHeadline}</h1>
           <p className="mt-4 max-w-xl text-base text-white/80 md:text-lg">{content.heroDescription}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex max-w-xl flex-col gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center">
             <Link href="/shop" className="btn btn-primary">
               Shop OTI gear
+            </Link>
+            <Link
+              href={viewer.user ? "/community" : "/signup"}
+              className="btn btn-primary min-h-12 w-full sm:w-auto"
+              data-hero-cta="community"
+            >
+              {viewer.user ? "EXPLORE THE COMMUNITY" : "JOIN THE OTI COMMUNITY"}
             </Link>
             {hasUpcoming ? (
               <Link href="/events" className="btn btn-ghost">
@@ -70,6 +77,11 @@ export default async function HomePage() {
               </Link>
             )}
           </div>
+          {viewer.user ? null : (
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/90 [text-shadow:0_1px_12px_rgba(0,0,0,0.95)]">
+              Create your free OTI account, showcase your ride, connect with the community, and stay up to date with upcoming experiences.
+            </p>
+          )}
         </div>
       </section>
 

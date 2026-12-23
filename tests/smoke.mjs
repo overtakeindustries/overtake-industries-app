@@ -100,6 +100,15 @@ async function main() {
   assert.match(homeHtml, /Fuel the movement/);
   assert.match(homeHtml, /Automotive culture\. Exclusive experiences\. Signature streetwear\. Built for those who refuse to blend in\./);
   assert.match(homeHtml, /Shop OTI gear/);
+  assert.match(
+    homeHtml,
+    /<a[^>]*href="\/signup"[^>]*data-hero-cta="community"[^>]*>JOIN THE OTI COMMUNITY<\/a>|<a[^>]*data-hero-cta="community"[^>]*href="\/signup"[^>]*>JOIN THE OTI COMMUNITY<\/a>/,
+  );
+  assert.match(
+    homeHtml,
+    /Create your free OTI account, showcase your ride, connect with the community, and stay up to date with upcoming experiences\./,
+  );
+  assert.doesNotMatch(homeHtml, /EXPLORE THE COMMUNITY/);
   assert.match(homeHtml, /OTI Blackline Tee/);
   assert.match(homeHtml, /Get Event Notifications/);
   assert.match(homeHtml, /BUILT IN THE HIGH DESERT\./);
@@ -204,6 +213,15 @@ async function main() {
   const signup = await guest.fetch("/api/auth/signup", json({ name: "Test Driver", email, password: "wide-open-1" }));
   assert.equal(signup.status, 200, await signup.clone().text());
   assert.ok(guest.cookies.has("oti_session"));
+
+  const signedInHome = await guest.fetch("/");
+  assert.equal(signedInHome.status, 200);
+  const signedInHomeHtml = await signedInHome.text();
+  assert.match(
+    signedInHomeHtml,
+    /<a[^>]*href="\/community"[^>]*data-hero-cta="community"[^>]*>EXPLORE THE COMMUNITY<\/a>|<a[^>]*data-hero-cta="community"[^>]*href="\/community"[^>]*>EXPLORE THE COMMUNITY<\/a>/,
+  );
+  assert.doesNotMatch(signedInHomeHtml, /JOIN THE OTI COMMUNITY/);
 
   const account = await guest.fetch("/account");
   assert.equal(account.status, 200);
