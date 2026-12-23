@@ -20,8 +20,11 @@ export default function CommunityGuidelinesPage() {
       <LegalSection title="Zero harassment">
         <p>Harassment, hate, threats, and unwanted contact are not allowed at OTI events or in OTI channels. If you experience or witness harassment, contact staff on site or use the Contact Us page.</p>
       </LegalSection>
+      <LegalSection title="Lounge, comments, and messages">
+        <p>The Community Lounge, garage comments, Build Spotlight comments, and Direct Messages are for real conversation between members. Do not spam, impersonate staff, share someone else’s private information, or use messages to harass another member.</p>
+      </LegalSection>
       <LegalSection title="Enforcement">
-        <p>OTI may refuse entry, remove someone from an event, or limit access to community features when these guidelines are broken.</p>
+        <p>OTI may refuse entry, remove someone from an event, or limit access to community features when these guidelines are broken. Members can report Lounge posts, replies, comments, and Direct Message threads. Staff can remove content and mute accounts from posting, commenting, or messaging.</p>
       </LegalSection>
     </LegalPage>
   );

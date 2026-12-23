@@ -8,6 +8,7 @@ import { IconBag, IconFlag, IconHome, IconShop, IconUser } from "./icons";
 type NavProps = {
   cartCount: number;
   firstName: string | null;
+  unreadCount: number;
 };
 
 const links = [
@@ -18,7 +19,7 @@ const links = [
   { href: "/contact", label: "Contact" },
 ];
 
-export function Nav({ cartCount, firstName }: NavProps) {
+export function Nav({ cartCount, firstName, unreadCount }: NavProps) {
   const path = usePathname();
   return (
     <>
@@ -58,6 +59,26 @@ export function Nav({ cartCount, firstName }: NavProps) {
           <Link href="/community" className="text-sm font-bold uppercase tracking-[0.12em] text-white/80 md:hidden">
             Community
           </Link>
+          {firstName ? (
+            <Link href="/messages" className="relative text-sm font-bold uppercase tracking-[0.12em] text-white/80 md:hidden">
+              Inbox
+              {unreadCount > 0 ? (
+                <span className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center bg-accent px-1 text-[10px] font-extrabold text-white">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
+          {firstName ? (
+            <Link href="/messages" className="relative hidden text-sm font-bold md:inline">
+              Messages
+              {unreadCount > 0 ? (
+                <span className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center bg-accent px-1 text-[10px] font-extrabold text-white">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
           <Link href={firstName ? "/account" : "/login"} className="hidden text-sm font-bold md:inline">
             {firstName ?? "Log in"}
           </Link>
@@ -70,7 +91,13 @@ export function Nav({ cartCount, firstName }: NavProps) {
           <Tab href="/shop" label="Shop" active={path.startsWith("/shop")} icon={<IconShop className="h-5 w-5" />} />
           <Tab href="/events" label="Events" active={path.startsWith("/events")} icon={<IconFlag className="h-5 w-5" />} />
           <Tab href="/cart" label="Bag" active={path.startsWith("/cart") || path.startsWith("/checkout")} icon={<IconBag className="h-5 w-5" />} count={cartCount} />
-          <Tab href={firstName ? "/account" : "/login"} label={firstName ? "You" : "Log in"} active={path.startsWith("/account") || path.startsWith("/login") || path.startsWith("/signup") || path.startsWith("/orders")} icon={<IconUser className="h-5 w-5" />} />
+          <Tab
+            href={firstName ? "/account" : "/login"}
+            label={firstName ? "You" : "Log in"}
+            active={path.startsWith("/account") || path.startsWith("/login") || path.startsWith("/signup") || path.startsWith("/orders") || path.startsWith("/messages")}
+            icon={<IconUser className="h-5 w-5" />}
+            count={firstName ? unreadCount : 0}
+          />
         </ul>
       </nav>
     </>

@@ -7,7 +7,7 @@ import { imagePath } from "./image-path";
 
 export { imagePath };
 
-export type StoredImageKind = "avatar" | "garage" | "spotlight" | "media";
+export type StoredImageKind = "avatar" | "garage" | "spotlight" | "media" | "lounge";
 
 function now() {
   return new Date().toISOString();
@@ -103,6 +103,13 @@ export async function canViewStoredImage(
   if (image.kind === "media") {
     const row = await sql.one<{ published: number | string }>(`SELECT published FROM media_items WHERE image_id = ?`, [image.id]);
     return Boolean(row && num(row.published) === 1);
+  }
+  if (image.kind === "lounge") {
+    const row = await sql.one<{ deleted_at: string | null }>(
+      `SELECT deleted_at FROM lounge_posts WHERE image_id = ?`,
+      [image.id],
+    );
+    return Boolean(row && !row.deleted_at);
   }
   return false;
 }

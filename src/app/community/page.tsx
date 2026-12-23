@@ -1,24 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CommunityLounge } from "@/components/CommunityLounge";
 import { SpotlightCard, SubmitBuildCard } from "@/components/SpotlightCard";
 import { listApprovedSpotlights, listPublicGarages } from "@/lib/community";
 import { imagePath } from "@/lib/image-path";
+import { getViewer } from "@/lib/identity";
+import { listLoungePosts } from "@/lib/lounge";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Community",
-  description: "OTI Build Spotlight features, public member garages, and a place to submit your build.",
+  description: "OTI Build Spotlight features, public member garages, and the Community Lounge.",
   path: "/community",
 });
 
 export default async function CommunityPage() {
-  const [builds, members] = await Promise.all([listApprovedSpotlights(), listPublicGarages()]);
+  const { user } = await getViewer();
+  const [builds, members, lounge] = await Promise.all([listApprovedSpotlights(), listPublicGarages(), listLoungePosts(user?.id ?? null)]);
   return (
     <div className="mx-auto max-w-6xl px-5 py-8">
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">OTI Community</p>
       <h1 className="text-4xl font-extrabold">Community</h1>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/70">
-        Approved Build Spotlight features and public member garages. Profiles stay private until a member opts in.
+        Approved Build Spotlight features, public member garages, and the Community Lounge. Profiles stay private until a member opts in.
       </p>
       <div className="mt-6">
         <Link href="/spotlight/submit" className="btn btn-primary">
@@ -71,6 +75,8 @@ export default async function CommunityPage() {
           </ul>
         )}
       </section>
+
+      <CommunityLounge initialFeed={lounge} loggedIn={Boolean(user)} />
     </div>
   );
 }

@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
 
 export default function PrivacyPage() {
   return (
-    <LegalPage kicker="Legal" title="Privacy Policy" updated="December 22, 2026">
+    <LegalPage kicker="Legal" title="Privacy Policy" updated="December 23, 2026">
       <LegalSection title="Who we are">
         <p>
           This Privacy Policy explains how Overtake Industries LLC (“OTI,” “we,” “us”) handles information in this shop and events app. We are based in Victorville, California. Contact us at{" "}
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Information we collect">
-        <p>We collect only what the app needs to run accounts, bags, RSVPs, waitlists, event notifications, contact submissions, vendor applications, order requests, My Garage, and Build Spotlight.</p>
+        <p>We collect only what the app needs to run accounts, bags, RSVPs, waitlists, event notifications, contact submissions, vendor applications, order requests, My Garage, Build Spotlight, the Community Lounge, comments, Direct Messages, and moderation reports.</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <strong className="text-white">Accounts.</strong> Name, email address, and a password hash. We do not store the plain password. You can add a display name, username, bio, social links, profile photo, and notification preferences. Profiles stay private until you make them public.
@@ -51,6 +51,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="text-white">My Garage and Build Spotlight.</strong> Vehicle details, photos, and build notes you save, plus Spotlight submissions you send for review. Public pages show a garage only if you opt in, and a Spotlight feature only after OTI approves it.
+          </li>
+          <li>
+            <strong className="text-white">Community Lounge, comments, and Direct Messages.</strong> Posts, replies, comments, optional Lounge photos, private messages, block lists, mute status, and reports you send. Lounge posts and comments on public garages or published Spotlight features can be read by visitors. Direct Messages stay between the two members in the conversation, except when a member reports a thread for staff review.
           </li>
           <li>
             <strong className="text-white">Optional analytics.</strong> Google Analytics or Meta Pixel scripts load only if the owner enters an ID and turns tracking on. Do Not Track and Global Privacy Control are respected. Tracking stays off by default.

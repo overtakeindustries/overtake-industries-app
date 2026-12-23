@@ -7,6 +7,7 @@ import { AdminCustomers } from "./AdminCustomers";
 import { AdminEvents } from "./AdminEvents";
 import { AdminInquiries } from "./AdminInquiries";
 import { AdminMedia } from "./AdminMedia";
+import { AdminModeration } from "./AdminModeration";
 import { AdminOverview } from "./AdminOverview";
 import { AdminReminders } from "./AdminReminders";
 import { AdminReviews } from "./AdminReviews";
@@ -24,6 +25,7 @@ const TABS: Array<{ id: string; label: string; permission: StaffPermission }> = 
   { id: "events", label: "Events", permission: "events" },
   { id: "content", label: "Site Content", permission: "content" },
   { id: "spotlight", label: "Spotlight", permission: "spotlight" },
+  { id: "moderation", label: "Moderation", permission: "moderation" },
   { id: "media", label: "Media", permission: "media" },
   { id: "inquiries", label: "Inquiries", permission: "inquiries" },
   { id: "subscribers", label: "Subscribers", permission: "subscribers" },
@@ -78,6 +80,9 @@ export function AdminDashboard({
       </div>
       <div hidden={tab !== "spotlight"}>
         <AdminSpotlight />
+      </div>
+      <div hidden={tab !== "moderation"}>
+        <AdminModeration />
       </div>
       <div hidden={tab !== "media"}>
         <AdminMedia />

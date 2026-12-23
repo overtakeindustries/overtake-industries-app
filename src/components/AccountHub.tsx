@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { GarageManager } from "./GarageManager";
 import { LogoutButton } from "./LogoutButton";
@@ -9,7 +9,7 @@ import { imagePath } from "@/lib/image-path";
 import { eventParts, money, orderDate, paymentLabel } from "@/lib/format";
 import { isUsernameReserved, RESERVED_USERNAME_ERROR, USERNAME_FORMAT_ERROR } from "@/lib/reserved-usernames";
 import { shopProductPath } from "@/lib/shopify-handles";
-import type { GarageVehicle, OrderSummary, SavedRsvp, UserProfile, WishlistItem } from "@/lib/types";
+import type { DmBlock, GarageVehicle, OrderSummary, SavedRsvp, UserProfile, WishlistItem } from "@/lib/types";
 
 const TABS = [
   { id: "profile", label: "Profile" },
@@ -40,8 +40,19 @@ export function AccountHub({
 }) {
   const [tab, setTab] = useState<TabId>("profile");
   const [profile, setProfile] = useState(initialProfile);
+  const [blocks, setBlocks] = useState<DmBlock[]>([]);
+  const [blockUsername, setBlockUsername] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    fetch("/api/account/messaging")
+      .then(async (response) => {
+        const data = (await response.json()) as { blocks?: DmBlock[] };
+        if (response.ok) setBlocks(data.blocks ?? []);
+      })
+      .catch(() => undefined);
+  }, []);
   const now = Date.now();
   const upcoming = useMemo(() => rsvps.filter((item) => new Date(item.event.startsAt).getTime() > now && !item.event.canceledAt), [rsvps, now]);
   const previous = useMemo(() => rsvps.filter((item) => new Date(item.event.startsAt).getTime() <= now || item.event.canceledAt || item.checkedInAt), [rsvps, now]);
@@ -88,6 +99,12 @@ export function AccountHub({
 
   return (
     <div>
+      <div className="mt-5">
+        <Link href="/messages" className="btn btn-ghost">
+          Direct Messages
+        </Link>
+      </div>
+
       <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-2">
         {TABS.map((entry) => (
           <button key={entry.id} type="button" className={`pill shrink-0 ${tab === entry.id ? "pill-on" : ""}`} aria-pressed={tab === entry.id} onClick={() => setTab(entry.id)}>
@@ -95,6 +112,8 @@ export function AccountHub({
           </button>
         ))}
       </div>
+      {tab !== "profile" && error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
+      {tab !== "profile" && notice ? <p className="mt-4 text-sm text-white/80">{notice}</p> : null}
 
       <div hidden={tab !== "profile"}>
         <form onSubmit={saveProfile} className="mt-6 border border-white/10 bg-[#121212] p-4">
@@ -150,8 +169,8 @@ export function AccountHub({
               Make my profile and My Garage public
             </label>
           </div>
-          {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
-          {notice ? <p className="mt-3 text-sm text-white/80">{notice}</p> : null}
+          {tab === "profile" && error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+          {tab === "profile" && notice ? <p className="mt-3 text-sm text-white/80">{notice}</p> : null}
           <button className="btn btn-primary mt-4" type="submit">
             Save profile
           </button>
@@ -296,6 +315,96 @@ export function AccountHub({
           </form>
 
           <form
+            className="border border-white/10 bg-[#121212] p-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const response = await fetch("/api/account/messaging", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ acceptsDms: form.get("acceptsDms") === "on" }),
+              });
+              const data = (await response.json()) as { profile?: UserProfile; blocks?: DmBlock[]; error?: string };
+              if (!response.ok) setError(data.error || "Could not save messaging preferences.");
+              else {
+                if (data.profile) setProfile(data.profile);
+                if (data.blocks) setBlocks(data.blocks);
+                setNotice("Messaging preferences saved.");
+              }
+            }}
+          >
+            <h2 className="text-2xl font-extrabold">Direct Messages</h2>
+            <p className="mt-2 text-sm text-white/65">Choose whether other members can start a private conversation with you from your public garage.</p>
+            <label className="mt-4 flex items-center gap-3 text-sm">
+              <input type="checkbox" name="acceptsDms" defaultChecked={profile.acceptsDms} />
+              Accept Direct Messages
+            </label>
+            <button className="btn btn-primary mt-4" type="submit">
+              Save messaging
+            </button>
+          </form>
+
+          <section className="border border-white/10 bg-[#121212] p-4">
+            <h2 className="text-2xl font-extrabold">Blocked members</h2>
+            <p className="mt-2 text-sm text-white/65">Blocked members cannot send you Direct Messages, and you cannot message them.</p>
+            <form
+              className="mt-4 flex flex-col gap-3 sm:flex-row"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const response = await fetch("/api/account/messaging", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ username: blockUsername }),
+                });
+                const data = (await response.json()) as { blocks?: DmBlock[]; error?: string };
+                if (!response.ok) setError(data.error || "Could not block that member.");
+                else {
+                  setBlocks(data.blocks ?? []);
+                  setBlockUsername("");
+                  setNotice("Member blocked.");
+                }
+              }}
+            >
+              <input className="field" value={blockUsername} onChange={(event) => setBlockUsername(event.target.value)} placeholder="Username" />
+              <button className="btn btn-ghost" type="submit">
+                Block
+              </button>
+            </form>
+            {blocks.length === 0 ? <p className="mt-3 text-sm text-white/65">No blocked members.</p> : null}
+            <ul className="mt-4 space-y-3">
+              {blocks.map((entry) => (
+                <li key={`${entry.username}-${entry.createdAt}`} className="flex items-center justify-between gap-3 border border-white/10 p-3">
+                  <div>
+                    <p className="font-bold">{entry.displayName}</p>
+                    {entry.username ? <p className="text-sm text-white/55">@{entry.username}</p> : null}
+                  </div>
+                  {entry.username ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={async () => {
+                        const response = await fetch("/api/account/messaging", {
+                          method: "DELETE",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ username: entry.username }),
+                        });
+                        const data = (await response.json()) as { blocks?: DmBlock[]; error?: string };
+                        if (!response.ok) setError(data.error || "Could not unblock that member.");
+                        else {
+                          setBlocks(data.blocks ?? []);
+                          setNotice("Member unblocked.");
+                        }
+                      }}
+                    >
+                      Unblock
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <form
             className="border border-danger/40 bg-[#121212] p-4"
             onSubmit={async (event) => {
               event.preventDefault();
@@ -323,9 +432,6 @@ export function AccountHub({
           </form>
         </section>
       </div>
-
-      {error && tab !== "profile" ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
-      {notice && tab !== "profile" ? <p className="mt-4 text-sm text-white/80">{notice}</p> : null}
 
       <div className="mt-10 flex flex-wrap gap-3">
         {staff ? (

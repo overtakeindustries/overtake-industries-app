@@ -58,7 +58,7 @@ Support pages: `/privacy`, `/terms`, `/shipping`, `/returns`, `/contact`, `/faq`
 
 Admin: `/admin` is a tabbed owner dashboard for live counts, events, homepage copy, Build Spotlight moderation, media, inquiries, subscribers, customers, staff roles, optional analytics, future-division flags, optional TOTP 2FA, and JSON backup export.
 
-Community: `/community` lists approved Build Spotlight features and public member garages. `/spotlight` and the homepage show approved builds, or a Submit Your Build card when none are published. `/media` stays off the top nav until real media is published.
+Community: `/community` lists approved Build Spotlight features, public member garages, and the Community Lounge. Signed-in members can post, reply, comment on public garages and published Spotlight features, and send Direct Messages from `/messages`. `/admin` includes Community Moderation for reports, removals, and mutes. `/spotlight` and the homepage show approved builds, or a Submit Your Build card when none are published. `/media` stays off the top nav until real media is published.
 
 Create a shopper account to save a bag, RSVPs, and order requests. The bag is saved on the phone before login, then moves onto the account.
 
