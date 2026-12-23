@@ -3,6 +3,7 @@ import { Assistant } from "next/font/google";
 import { AnalyticsScripts } from "@/components/AnalyticsScripts";
 import { Shell } from "@/components/Shell";
 import { getViewer } from "@/lib/identity";
+import { countUnreadMessages } from "@/lib/lounge";
 import { DEFAULT_OG_IMAGE, HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, siteUrl } from "@/lib/seo";
 import "./globals.css";
 
@@ -53,11 +54,12 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { user, cart } = await getViewer();
   const firstName = user?.name.split(" ")[0] ?? null;
+  const unreadCount = user ? await countUnreadMessages(user.id) : 0;
   return (
     <html lang="en">
       <body className={`${assistant.className} overflow-x-hidden bg-ink text-white antialiased`}>
         <AnalyticsScripts />
-        <Shell cartCount={cart.count} firstName={firstName}>
+        <Shell cartCount={cart.count} firstName={firstName} unreadCount={unreadCount}>
           {children}
         </Shell>
       </body>

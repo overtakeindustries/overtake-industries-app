@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CommunityComments } from "@/components/CommunityComments";
+import { MessageMemberButton } from "@/components/MessageMemberButton";
 import { getPublicMember } from "@/lib/community";
 import { imagePath } from "@/lib/image-path";
+import { getViewer } from "@/lib/identity";
+import { listComments, messagingStateForProfile } from "@/lib/lounge";
 import { isPublicProfileUsername } from "@/lib/reserved-usernames";
 import { pageMetadata } from "@/lib/seo";
 
@@ -36,6 +40,11 @@ export default async function CommunityMemberPage({ params }: { params: Promise<
   const slug = profileSlug(username);
   const member = isPublicProfileUsername(slug) ? await getPublicMember(slug) : null;
   if (!member) notFound();
+  const { user } = await getViewer();
+  const [comments, messaging] = await Promise.all([
+    listComments(user?.id ?? null, "garage", { username: member.username }),
+    messagingStateForProfile(user?.id ?? null, member.username),
+  ]);
 
   return (
     <div className="mx-auto max-w-4xl px-5 py-8">
@@ -70,6 +79,22 @@ export default async function CommunityMemberPage({ params }: { params: Promise<
           </a>
         ) : null}
       </div>
+      {user && member.username ? (
+        <div className="mt-5">
+          <MessageMemberButton
+            username={member.username}
+            loggedIn
+            canMessage={messaging.canMessage}
+            threadId={messaging.threadId}
+            acceptsDms={messaging.acceptsDms}
+            blocked={messaging.blocked}
+          />
+        </div>
+      ) : !user ? (
+        <div className="mt-5">
+          <MessageMemberButton username={member.username} loggedIn={false} canMessage={false} threadId={null} acceptsDms={member.acceptsDms} blocked={false} />
+        </div>
+      ) : null}
 
       <section className="mt-10">
         <h2 className="text-3xl font-extrabold">My Garage</h2>
@@ -89,6 +114,14 @@ export default async function CommunityMemberPage({ params }: { params: Promise<
           </ul>
         )}
       </section>
+
+      <CommunityComments
+        kind="garage"
+        username={member.username}
+        initialComments={comments}
+        loggedIn={Boolean(user)}
+        loginNext={`/community/${member.username}`}
+      />
     </div>
   );
 }

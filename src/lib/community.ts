@@ -64,6 +64,8 @@ type ProfileRow = {
   profile_public: number | string | null;
   event_reminders_opt_out: number | string | null;
   notify_products: number | string | null;
+  accepts_dms: number | string | null;
+  community_muted: number | string | null;
   deleted_at: string | null;
 };
 
@@ -83,11 +85,13 @@ function mapProfile(row: ProfileRow): UserProfile {
     profilePublic: flag(row.profile_public),
     notifyEvents: !flag(row.event_reminders_opt_out),
     notifyProducts: row.notify_products == null ? true : flag(row.notify_products),
+    acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
+    communityMuted: flag(row.community_muted),
   };
 }
 
 const PROFILE_SELECT = `SELECT id, name, email, username, display_name, bio, avatar_image_id, instagram, tiktok, youtube, website,
-  profile_public, event_reminders_opt_out, notify_products, deleted_at FROM users`;
+  profile_public, event_reminders_opt_out, notify_products, accepts_dms, community_muted, deleted_at FROM users`;
 
 export async function getUserProfile(userId: number): Promise<UserProfile | null> {
   const sql = await getDb();
@@ -168,6 +172,16 @@ export async function updateNotificationPreferences(userId: number, input: { not
   ]);
   const saved = await getUserProfile(userId);
   if (!saved) throw new StoreError(500, "Could not save notification preferences.");
+  return saved;
+}
+
+export async function updateMessagingPreferences(userId: number, acceptsDms: boolean) {
+  const sql = await getDb();
+  const current = await getUserProfile(userId);
+  if (!current) throw new StoreError(404, "That account could not be found.");
+  await sql.run(`UPDATE users SET accepts_dms = ? WHERE id = ?`, [acceptsDms ? 1 : 0, userId]);
+  const saved = await getUserProfile(userId);
+  if (!saved) throw new StoreError(500, "Could not save messaging preferences.");
   return saved;
 }
 
@@ -399,6 +413,7 @@ export async function listPublicGarages(): Promise<PublicMemberProfile[]> {
       youtube: textOrNull(row.youtube),
       website: textOrNull(row.website),
       vehicles: await listGarageVehicles(num(row.id)),
+      acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
     });
   }
   return members;
@@ -418,7 +433,18 @@ export async function getPublicMember(username: string): Promise<PublicMemberPro
     youtube: textOrNull(row.youtube),
     website: textOrNull(row.website),
     vehicles: await listGarageVehicles(num(row.id)),
+    acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
   };
+}
+
+export async function getPublicMemberId(username: string) {
+  const sql = await getDb();
+  const row = await sql.one<{ id: number | string; deleted_at: string | null; profile_public: number | string | null; username: string | null }>(
+    `SELECT id, deleted_at, profile_public, username FROM users WHERE username = ?`,
+    [username.trim().toLowerCase()],
+  );
+  if (!row || row.deleted_at || !flag(row.profile_public) || !row.username) return null;
+  return num(row.id);
 }
 
 async function submissionPhotos(submissionId: number) {
@@ -749,6 +775,10 @@ export async function deleteUserAccount(userId: number, password: string) {
   }
   const vehicles = await listGarageVehicles(userId);
   const submissions = await listUserSpotlights(userId);
+  const loungeImages = await sql.all<{ image_id: number | string | null }>(
+    `SELECT image_id FROM lounge_posts WHERE user_id = ? AND image_id IS NOT NULL`,
+    [userId],
+  );
   await withTransaction(async (tx) => {
     await tx.run(`DELETE FROM sessions WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM wishlist_items WHERE user_id = ?`, [userId]);
@@ -760,6 +790,13 @@ export async function deleteUserAccount(userId: number, password: string) {
     await tx.run(`UPDATE contact_submissions SET user_id = NULL WHERE user_id = ?`, [userId]);
     await tx.run(`UPDATE back_in_stock_requests SET user_id = NULL WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM staff_roles WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM lounge_replies WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM lounge_posts WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM community_comments WHERE user_id = ?`, [userId]);
+    await tx.run(`DELETE FROM dm_messages WHERE sender_id = ?`, [userId]);
+    await tx.run(`DELETE FROM dm_threads WHERE user_low = ? OR user_high = ?`, [userId, userId]);
+    await tx.run(`DELETE FROM dm_blocks WHERE blocker_id = ? OR blocked_id = ?`, [userId, userId]);
+    await tx.run(`DELETE FROM community_reports WHERE reporter_id = ?`, [userId]);
     await tx.run(`DELETE FROM admin_totp WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM admin_2fa_challenges WHERE user_id = ?`, [userId]);
     await tx.run(
@@ -785,12 +822,16 @@ export async function deleteUserAccount(userId: number, password: string) {
     await tx.run(
       `UPDATE users
        SET name = 'Deleted member', email = ?, password_hash = ?, username = NULL, display_name = NULL, bio = NULL, avatar_image_id = NULL,
-           instagram = NULL, tiktok = NULL, youtube = NULL, website = NULL, profile_public = 0, event_reminders_opt_out = 1, notify_products = 0, deleted_at = ?
+           instagram = NULL, tiktok = NULL, youtube = NULL, website = NULL, profile_public = 0, event_reminders_opt_out = 1, notify_products = 0,
+           accepts_dms = 0, community_muted = 0, deleted_at = ?
        WHERE id = ?`,
       [`deleted-${userId}@deleted.invalid`, bcrypt.hashSync(`deleted-${userId}-${Date.now()}`, 10), now(), userId],
     );
   });
   if (profile.avatarImageId) await deleteStoredImage(profile.avatarImageId);
+  for (const row of loungeImages) {
+    if (row.image_id) await deleteStoredImage(num(row.image_id));
+  }
   for (const vehicle of vehicles) {
     for (const imageId of vehicle.photoIds) await deleteStoredImage(imageId);
   }

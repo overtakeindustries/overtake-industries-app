@@ -11,10 +11,12 @@ const socials = [
 export function Shell({
   cartCount,
   firstName,
+  unreadCount = 0,
   children,
 }: {
   cartCount: number;
   firstName: string | null;
+  unreadCount?: number;
   children: React.ReactNode;
 }) {
   return (
@@ -22,7 +24,7 @@ export function Shell({
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-3 focus:py-2 focus:text-white">
         Skip to content
       </a>
-      <Nav cartCount={cartCount} firstName={firstName} />
+      <Nav cartCount={cartCount} firstName={firstName} unreadCount={unreadCount} />
       <main id="main" className="min-h-[70vh]">
         {children}
       </main>
@@ -47,6 +49,7 @@ export function Shell({
               <li><Link href="/order-tracking" className="inline-flex min-h-10 items-center hover:text-accent-bright">Order tracking</Link></li>
               <li><Link href="/#notify" className="inline-flex min-h-10 items-center hover:text-accent-bright">Event notifications</Link></li>
               <li><Link href="/account" className="inline-flex min-h-10 items-center hover:text-accent-bright">Your account</Link></li>
+              <li><Link href="/messages" className="inline-flex min-h-10 items-center hover:text-accent-bright">Direct Messages</Link></li>
               <li><Link href="/cart" className="inline-flex min-h-10 items-center hover:text-accent-bright">Bag</Link></li>
             </ul>
           </div>

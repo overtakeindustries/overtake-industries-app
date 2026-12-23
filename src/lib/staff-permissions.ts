@@ -16,6 +16,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, StaffPermission[]> = {
     "media",
     "staff",
     "settings",
+    "moderation",
   ],
   admin: [
     "dashboard",
@@ -30,8 +31,9 @@ const ROLE_PERMISSIONS: Record<StaffRole, StaffPermission[]> = {
     "backup",
     "spotlight",
     "media",
+    "moderation",
   ],
-  editor: ["dashboard", "content", "spotlight", "media", "security"],
+  editor: ["dashboard", "content", "spotlight", "media", "security", "moderation"],
 };
 
 export function permissionsFor(role: StaffRole) {

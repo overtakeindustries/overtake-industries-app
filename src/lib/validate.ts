@@ -371,6 +371,126 @@ export function parseNotificationPreferences(body: unknown): { ok: true; notifyE
   return { ok: true, notifyEvents: asBool(record.notifyEvents), notifyProducts: asBool(record.notifyProducts) };
 }
 
+export function parseMessagingPreferences(body: unknown): { ok: true; acceptsDms: boolean } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Choose whether you accept Direct Messages." };
+  return { ok: true, acceptsDms: asBool(record.acceptsDms) };
+}
+
+function parsePlainText(value: unknown, min: number, max: number, emptyError: string, longError: string) {
+  const text = typeof value === "string" ? value.replace(/\r\n/g, "\n").trim() : "";
+  if (text.length < min) return { ok: false as const, error: emptyError };
+  if (text.length > max) return { ok: false as const, error: longError };
+  return { ok: true as const, value: text };
+}
+
+export function parseLoungePost(body: unknown): { ok: true; body: string; image: string | null } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Write a Lounge post." };
+  const text = parsePlainText(record.body, 1, 2000, "Write a Lounge post.", "Keep Lounge posts under 2,000 characters.");
+  if (!text.ok) return text;
+  const image = textField(record, "image") || null;
+  if (image && (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(image) || image.length > 1_400_000)) {
+    return { ok: false, error: "Upload a JPEG, PNG, WebP, or GIF photo under about 1 MB." };
+  }
+  return { ok: true, body: text.value, image };
+}
+
+export function parseLoungeReply(body: unknown): { ok: true; body: string } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Write a reply." };
+  const text = parsePlainText(record.body, 1, 1000, "Write a reply.", "Keep replies under 1,000 characters.");
+  if (!text.ok) return text;
+  return { ok: true, body: text.value };
+}
+
+export function parseCommunityComment(body: unknown):
+  | { ok: true; kind: "garage" | "spotlight"; username: string | null; spotlightId: number | null; body: string }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Write a comment." };
+  const kind = textField(record, "kind");
+  if (kind !== "garage" && kind !== "spotlight") return { ok: false, error: "Choose a garage or Build Spotlight feature." };
+  const username = textField(record, "username").toLowerCase() || null;
+  const spotlightId = parseId(record.spotlightId);
+  if (kind === "garage" && !username) return { ok: false, error: "That garage could not be found." };
+  if (kind === "spotlight" && !spotlightId) return { ok: false, error: "That Build Spotlight feature could not be found." };
+  const text = parsePlainText(record.body, 1, 1000, "Write a comment.", "Keep comments under 1,000 characters.");
+  if (!text.ok) return text;
+  return { ok: true, kind, username, spotlightId, body: text.value };
+}
+
+export function parseDirectMessage(body: unknown): { ok: true; threadId: number | null; username: string | null; body: string } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Write a message." };
+  const threadId = parseId(record.threadId);
+  const username = textField(record, "username").toLowerCase() || null;
+  if (!threadId && !username) return { ok: false, error: "Choose a member to message." };
+  const text = parsePlainText(record.body, 1, 2000, "Write a message.", "Keep messages under 2,000 characters.");
+  if (!text.ok) return text;
+  return { ok: true, threadId, username, body: text.value };
+}
+
+export function parseBlockMember(body: unknown): { ok: true; username: string } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Enter the username to block." };
+  const username = textField(record, "username").toLowerCase();
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) return { ok: false, error: "Enter a valid username to block." };
+  return { ok: true, username };
+}
+
+const REPORT_REASONS = ["spam", "harassment", "hate", "safety", "other"] as const;
+
+export function parseCommunityReport(body: unknown):
+  | { ok: true; targetKind: "lounge_post" | "lounge_reply" | "comment" | "dm_thread"; targetId: number; reason: string; details: string | null }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Choose what you are reporting." };
+  const targetKind = textField(record, "targetKind");
+  const targetId = parseId(record.targetId);
+  const reason = textField(record, "reason").toLowerCase();
+  const details = textField(record, "details") || null;
+  if (targetKind !== "lounge_post" && targetKind !== "lounge_reply" && targetKind !== "comment" && targetKind !== "dm_thread") {
+    return { ok: false, error: "Choose a Lounge post, reply, comment, or Direct Message thread." };
+  }
+  if (!targetId) return { ok: false, error: "That item could not be found." };
+  if (!REPORT_REASONS.includes(reason as (typeof REPORT_REASONS)[number])) return { ok: false, error: "Choose a report reason." };
+  if (details && details.length > 500) return { ok: false, error: "Keep report details under 500 characters." };
+  return { ok: true, targetKind, targetId, reason, details };
+}
+
+export function parseModerationAction(body: unknown):
+  | {
+      ok: true;
+      action: "remove_post" | "remove_reply" | "remove_comment" | "dismiss_report" | "resolve_report" | "mute" | "unmute";
+      id: number | null;
+      userId: number | null;
+      query: string | null;
+    }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Choose a moderation action." };
+  const action = textField(record, "action");
+  if (
+    action !== "remove_post" &&
+    action !== "remove_reply" &&
+    action !== "remove_comment" &&
+    action !== "dismiss_report" &&
+    action !== "resolve_report" &&
+    action !== "mute" &&
+    action !== "unmute"
+  ) {
+    return { ok: false, error: "Choose a moderation action." };
+  }
+  return {
+    ok: true,
+    action,
+    id: parseId(record.id),
+    userId: parseId(record.userId),
+    query: textField(record, "query") || null,
+  };
+}
+
 export function parseAccountDeletion(body: unknown): { ok: true; password: string; confirm: string } | { ok: false; error: string } {
   const record = asRecord(body);
   if (!record) return { ok: false, error: "Confirm account deletion with your password." };

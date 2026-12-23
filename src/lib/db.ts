@@ -747,6 +747,144 @@ const PHASE4_TABLES_POSTGRES = `
     CREATE INDEX IF NOT EXISTS idx_stored_images_owner ON stored_images(owner_user_id);
 `;
 
+const PHASE5_TABLES_SQLITE = `
+    CREATE TABLE IF NOT EXISTS lounge_posts (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      image_id INTEGER REFERENCES stored_images(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS lounge_replies (
+      id INTEGER PRIMARY KEY,
+      post_id INTEGER NOT NULL REFERENCES lounge_posts(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS community_comments (
+      id INTEGER PRIMARY KEY,
+      target_kind TEXT NOT NULL CHECK (target_kind IN ('garage', 'spotlight')),
+      target_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS dm_threads (
+      id INTEGER PRIMARY KEY,
+      user_low INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_high INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_low, user_high)
+    );
+    CREATE TABLE IF NOT EXISTS dm_messages (
+      id INTEGER PRIMARY KEY,
+      thread_id INTEGER NOT NULL REFERENCES dm_threads(id) ON DELETE CASCADE,
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      read_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS dm_blocks (
+      blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (blocker_id, blocked_id)
+    );
+    CREATE TABLE IF NOT EXISTS community_reports (
+      id INTEGER PRIMARY KEY,
+      reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      target_kind TEXT NOT NULL CHECK (target_kind IN ('lounge_post', 'lounge_reply', 'comment', 'dm_thread')),
+      target_id INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      details TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolved_by INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_lounge_posts_created ON lounge_posts(created_at);
+    CREATE INDEX IF NOT EXISTS idx_lounge_replies_post ON lounge_replies(post_id);
+    CREATE INDEX IF NOT EXISTS idx_comments_target ON community_comments(target_kind, target_id);
+    CREATE INDEX IF NOT EXISTS idx_dm_messages_thread ON dm_messages(thread_id);
+    CREATE INDEX IF NOT EXISTS idx_dm_threads_low ON dm_threads(user_low);
+    CREATE INDEX IF NOT EXISTS idx_dm_threads_high ON dm_threads(user_high);
+    CREATE INDEX IF NOT EXISTS idx_reports_status ON community_reports(status);
+`;
+
+const PHASE5_TABLES_POSTGRES = `
+    CREATE TABLE IF NOT EXISTS lounge_posts (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      image_id INTEGER REFERENCES stored_images(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS lounge_replies (
+      id SERIAL PRIMARY KEY,
+      post_id INTEGER NOT NULL REFERENCES lounge_posts(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS community_comments (
+      id SERIAL PRIMARY KEY,
+      target_kind TEXT NOT NULL CHECK (target_kind IN ('garage', 'spotlight')),
+      target_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS dm_threads (
+      id SERIAL PRIMARY KEY,
+      user_low INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_high INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (user_low, user_high)
+    );
+    CREATE TABLE IF NOT EXISTS dm_messages (
+      id SERIAL PRIMARY KEY,
+      thread_id INTEGER NOT NULL REFERENCES dm_threads(id) ON DELETE CASCADE,
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      read_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS dm_blocks (
+      blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (blocker_id, blocked_id)
+    );
+    CREATE TABLE IF NOT EXISTS community_reports (
+      id SERIAL PRIMARY KEY,
+      reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      target_kind TEXT NOT NULL CHECK (target_kind IN ('lounge_post', 'lounge_reply', 'comment', 'dm_thread')),
+      target_id INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      details TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolved_by INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_lounge_posts_created ON lounge_posts(created_at);
+    CREATE INDEX IF NOT EXISTS idx_lounge_replies_post ON lounge_replies(post_id);
+    CREATE INDEX IF NOT EXISTS idx_comments_target ON community_comments(target_kind, target_id);
+    CREATE INDEX IF NOT EXISTS idx_dm_messages_thread ON dm_messages(thread_id);
+    CREATE INDEX IF NOT EXISTS idx_dm_threads_low ON dm_threads(user_low);
+    CREATE INDEX IF NOT EXISTS idx_dm_threads_high ON dm_threads(user_high);
+    CREATE INDEX IF NOT EXISTS idx_reports_status ON community_reports(status);
+`;
+
 const FEATURE_FLAG_SEED: Array<[string, string]> = [
   ["oti_media_bookings", "OTI Media Bookings"],
   ["oti_angels", "OTI Angels"],
@@ -810,6 +948,9 @@ async function migrate(sql: SqlClient) {
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS notify_products INTEGER NOT NULL DEFAULT 1`);
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TEXT`);
     await sql.exec(PHASE4_TABLES_POSTGRES);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS accepts_dms INTEGER NOT NULL DEFAULT 1`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS community_muted INTEGER NOT NULL DEFAULT 0`);
+    await sql.exec(PHASE5_TABLES_POSTGRES);
     await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
     await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
     await seedFeatureFlags(sql);
@@ -853,6 +994,9 @@ async function migrate(sql: SqlClient) {
   await sqliteAddColumn(sql, "users", "notify_products", "INTEGER NOT NULL DEFAULT 1");
   await sqliteAddColumn(sql, "users", "deleted_at", "TEXT");
   await sql.exec(PHASE4_TABLES_SQLITE);
+  await sqliteAddColumn(sql, "users", "accepts_dms", "INTEGER NOT NULL DEFAULT 1");
+  await sqliteAddColumn(sql, "users", "community_muted", "INTEGER NOT NULL DEFAULT 0");
+  await sql.exec(PHASE5_TABLES_SQLITE);
   await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
   await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
   await seedFeatureFlags(sql);

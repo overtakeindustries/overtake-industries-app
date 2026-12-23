@@ -397,7 +397,8 @@ export type StaffPermission =
   | "spotlight"
   | "media"
   | "staff"
-  | "settings";
+  | "settings"
+  | "moderation";
 
 export type UserProfile = {
   id: number;
@@ -414,6 +415,8 @@ export type UserProfile = {
   profilePublic: boolean;
   notifyEvents: boolean;
   notifyProducts: boolean;
+  acceptsDms: boolean;
+  communityMuted: boolean;
 };
 
 export type PublicMemberProfile = {
@@ -426,6 +429,111 @@ export type PublicMemberProfile = {
   youtube: string | null;
   website: string | null;
   vehicles: GarageVehicle[];
+  acceptsDms: boolean;
+};
+
+export type CommunityRole = "owner" | "admin" | "staff";
+
+export type CommunityAuthor = {
+  displayName: string;
+  username: string | null;
+  profilePublic: boolean;
+  avatarImageId: number | null;
+  role: CommunityRole | null;
+};
+
+export type LoungeReply = {
+  id: number;
+  postId: number;
+  body: string;
+  createdAt: string;
+  author: CommunityAuthor;
+  mine: boolean;
+};
+
+export type LoungePost = {
+  id: number;
+  body: string;
+  imageId: number | null;
+  createdAt: string;
+  author: CommunityAuthor;
+  mine: boolean;
+  replies: LoungeReply[];
+};
+
+export type LoungeFeed = {
+  posts: LoungePost[];
+  nextBefore: number | null;
+};
+
+export type CommunityComment = {
+  id: number;
+  targetKind: "garage" | "spotlight";
+  targetId: number;
+  body: string;
+  createdAt: string;
+  author: CommunityAuthor;
+  mine: boolean;
+};
+
+export type DmBlock = {
+  username: string | null;
+  displayName: string;
+  createdAt: string;
+};
+
+export type DmInboxItem = {
+  threadId: number;
+  other: CommunityAuthor;
+  lastBody: string;
+  lastAt: string;
+  unreadCount: number;
+};
+
+export type DmMessage = {
+  id: number;
+  threadId: number;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+  readAt: string | null;
+};
+
+export type DmThreadView = {
+  threadId: number;
+  other: CommunityAuthor;
+  messages: DmMessage[];
+  canSend: boolean;
+  blocked: boolean;
+};
+
+export type CommunityReport = {
+  id: number;
+  reporterName: string;
+  targetKind: "lounge_post" | "lounge_reply" | "comment" | "dm_thread";
+  targetId: number;
+  reason: string;
+  details: string | null;
+  status: "open" | "resolved" | "dismissed";
+  createdAt: string;
+  preview: string;
+};
+
+export type ModerationItem = {
+  id: number;
+  kind: "lounge_post" | "lounge_reply" | "comment";
+  body: string;
+  createdAt: string;
+  authorName: string;
+  authorId: number;
+  muted: boolean;
+};
+
+export type MutedMember = {
+  userId: number;
+  displayName: string;
+  username: string | null;
+  email: string;
 };
 
 export type GarageLog = {
