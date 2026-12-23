@@ -2,16 +2,26 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublicMember } from "@/lib/community";
 import { imagePath } from "@/lib/image-path";
+import { isPublicProfileUsername } from "@/lib/reserved-usernames";
 import { pageMetadata } from "@/lib/seo";
+
+function profileSlug(username: string) {
+  try {
+    return decodeURIComponent(username).trim().toLowerCase();
+  } catch {
+    return username.trim().toLowerCase();
+  }
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
   const { username } = await params;
-  const member = await getPublicMember(username);
+  const slug = profileSlug(username);
+  const member = isPublicProfileUsername(slug) ? await getPublicMember(slug) : null;
   if (!member) {
     return pageMetadata({
       title: "Profile unavailable",
       description: "This OTI member profile is private or could not be found.",
-      path: `/community/${username}`,
+      path: `/community/${slug || username}`,
     });
   }
   return pageMetadata({
@@ -23,7 +33,8 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
 
 export default async function CommunityMemberPage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
-  const member = await getPublicMember(username);
+  const slug = profileSlug(username);
+  const member = isPublicProfileUsername(slug) ? await getPublicMember(slug) : null;
   if (!member) notFound();
 
   return (

@@ -32,7 +32,15 @@ export default async function AccountPage() {
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Account</p>
       <h1 className="text-4xl font-extrabold">{profile.displayName}</h1>
       <p className="mt-1 text-sm text-white/60">{user.email}</p>
-      <AccountHub profile={profile} vehicles={vehicles} saved={saved} rsvps={rsvps} orders={orders} staff={access.status === "ok"} />
+      <AccountHub
+        profile={profile}
+        vehicles={vehicles}
+        saved={saved}
+        rsvps={rsvps}
+        orders={orders}
+        staff={access.status === "ok"}
+        isOwner={access.role === "owner"}
+      />
     </div>
   );
 }
