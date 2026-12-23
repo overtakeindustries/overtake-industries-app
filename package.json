@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p ${PORT:-3000}",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/event-reminders.mjs && node tests/phase3.mjs && node tests/phase2.mjs",
+    "test": "node tests/event-reminders.mjs && node tests/phase3.mjs && node tests/phase2.mjs && node tests/phase4.mjs",
     "db:reset": "rm -f data/oti.db data/oti.db-wal data/oti.db-shm"
   },
   "dependencies": {

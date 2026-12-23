@@ -264,6 +264,332 @@ export function parseNotificationEmail(body: unknown): { ok: true; email: string
   return { ok: true, email };
 }
 
+const USERNAME_PATTERN = /^[a-z0-9_]{3,24}$/;
+const RESERVED_USERNAMES = new Set([
+  "admin",
+  "account",
+  "community",
+  "spotlight",
+  "media",
+  "shop",
+  "events",
+  "login",
+  "signup",
+  "contact",
+  "about",
+  "api",
+  "oti",
+  "overtake",
+]);
+
+function asRecord(body: unknown) {
+  return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+}
+
+function textField(record: Record<string, unknown>, key: string) {
+  return typeof record[key] === "string" ? record[key].trim() : "";
+}
+
+function optionalHandle(value: string) {
+  const cleaned = value.replace(/^@/, "").trim();
+  if (!cleaned) return { ok: true as const, value: null };
+  if (!/^[A-Za-z0-9._]{1,40}$/.test(cleaned)) return { ok: false as const };
+  return { ok: true as const, value: cleaned };
+}
+
+function optionalYear(value: unknown) {
+  if (value == null || value === "") return { ok: true as const, value: null };
+  const year = Number(value);
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) return { ok: false as const };
+  return { ok: true as const, value: year };
+}
+
+function optionalHorsepower(value: unknown) {
+  if (value == null || value === "") return { ok: true as const, value: null };
+  const hp = Number(value);
+  if (!Number.isInteger(hp) || hp < 0 || hp > 5000) return { ok: false as const };
+  return { ok: true as const, value: hp };
+}
+
+function optionalWebsite(value: string) {
+  if (!value) return { ok: true as const, value: null };
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return { ok: false as const };
+    if (value.length > 200) return { ok: false as const };
+    return { ok: true as const, value };
+  } catch {
+    return { ok: false as const };
+  }
+}
+
+export function parseUsername(value: string) {
+  const username = value.trim().toLowerCase();
+  if (!username) return { ok: true as const, value: null };
+  if (!USERNAME_PATTERN.test(username) || RESERVED_USERNAMES.has(username)) return { ok: false as const };
+  return { ok: true as const, value: username };
+}
+
+export function parseProfile(body: unknown):
+  | {
+      ok: true;
+      displayName: string;
+      username: string | null;
+      bio: string;
+      instagram: string | null;
+      tiktok: string | null;
+      youtube: string | null;
+      website: string | null;
+      profilePublic: boolean;
+      avatarDataUrl: string | null;
+    }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Add your profile details." };
+  const displayName = textField(record, "displayName");
+  const username = parseUsername(textField(record, "username"));
+  const bio = textField(record, "bio");
+  const instagram = optionalHandle(textField(record, "instagram"));
+  const tiktok = optionalHandle(textField(record, "tiktok"));
+  const youtube = optionalHandle(textField(record, "youtube"));
+  const website = optionalWebsite(textField(record, "website"));
+  const avatarDataUrl = textField(record, "avatarDataUrl") || null;
+  if (displayName.length < 2 || displayName.length > 80) return { ok: false, error: "Enter a display name." };
+  if (!username.ok) return { ok: false, error: "Use a username of 3–24 letters, numbers, or underscores." };
+  if (bio.length > 600) return { ok: false, error: "Keep the bio under 600 characters." };
+  if (!instagram.ok) return { ok: false, error: "Enter a valid Instagram handle, or leave it blank." };
+  if (!tiktok.ok) return { ok: false, error: "Enter a valid TikTok handle, or leave it blank." };
+  if (!youtube.ok) return { ok: false, error: "Enter a valid YouTube handle, or leave it blank." };
+  if (!website.ok) return { ok: false, error: "Enter a full website URL starting with https://, or leave it blank." };
+  if (asBool(record.profilePublic) && !username.value) return { ok: false, error: "Choose a username before making your profile public." };
+  if (avatarDataUrl && (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(avatarDataUrl) || avatarDataUrl.length > 1_400_000)) {
+    return { ok: false, error: "Upload a JPEG, PNG, WebP, or GIF profile photo under about 1 MB." };
+  }
+  return {
+    ok: true,
+    displayName,
+    username: username.value,
+    bio,
+    instagram: instagram.value,
+    tiktok: tiktok.value,
+    youtube: youtube.value,
+    website: website.value,
+    profilePublic: asBool(record.profilePublic),
+    avatarDataUrl,
+  };
+}
+
+export function parseNotificationPreferences(body: unknown): { ok: true; notifyEvents: boolean; notifyProducts: boolean } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Choose your notification preferences." };
+  return { ok: true, notifyEvents: asBool(record.notifyEvents), notifyProducts: asBool(record.notifyProducts) };
+}
+
+export function parseAccountDeletion(body: unknown): { ok: true; password: string; confirm: string } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Confirm account deletion with your password." };
+  const password = typeof record.password === "string" ? record.password : "";
+  const confirm = textField(record, "confirm").toUpperCase();
+  if (!password) return { ok: false, error: "Enter your password to delete the account." };
+  if (confirm !== "DELETE") return { ok: false, error: "Type DELETE to confirm." };
+  return { ok: true, password, confirm };
+}
+
+export function parseGarageVehicle(body: unknown):
+  | {
+      ok: true;
+      year: number | null;
+      make: string;
+      model: string;
+      trim: string | null;
+      horsepower: number | null;
+      specs: string | null;
+      modifications: string | null;
+    }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Add the vehicle details." };
+  const make = textField(record, "make");
+  const model = textField(record, "model");
+  const trim = textField(record, "trim") || null;
+  const specs = textField(record, "specs") || null;
+  const modifications = textField(record, "modifications") || null;
+  const year = optionalYear(record.year);
+  const horsepower = optionalHorsepower(record.horsepower);
+  if (make.length < 1 || make.length > 60) return { ok: false, error: "Enter the vehicle make." };
+  if (model.length < 1 || model.length > 60) return { ok: false, error: "Enter the vehicle model." };
+  if (trim && trim.length > 60) return { ok: false, error: "Keep the trim under 60 characters." };
+  if (!year.ok) return { ok: false, error: "Enter a valid vehicle year, or leave it blank." };
+  if (!horsepower.ok) return { ok: false, error: "Enter horsepower as a whole number, or leave it blank." };
+  if (specs && specs.length > 1000) return { ok: false, error: "Keep the specifications under 1,000 characters." };
+  if (modifications && modifications.length > 2000) return { ok: false, error: "Keep the modifications under 2,000 characters." };
+  return { ok: true, year: year.value, make, model, trim, horsepower: horsepower.value, specs, modifications };
+}
+
+export function parseGaragePhoto(body: unknown): { ok: true; image: string } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Upload a vehicle photo." };
+  const image = textField(record, "image");
+  if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(image) || image.length > 1_400_000) {
+    return { ok: false, error: "Upload a JPEG, PNG, WebP, or GIF photo under about 1 MB." };
+  }
+  return { ok: true, image };
+}
+
+export function parseGarageLog(body: unknown): { ok: true; title: string; body: string; loggedAt: string } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Add a build progress entry." };
+  const title = textField(record, "title");
+  const bodyText = textField(record, "body");
+  const loggedAt = textField(record, "loggedAt") || new Date().toISOString().slice(0, 10);
+  if (title.length < 2 || title.length > 80) return { ok: false, error: "Enter a short milestone title." };
+  if (bodyText.length < 2 || bodyText.length > 2000) return { ok: false, error: "Describe the build progress." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(loggedAt)) return { ok: false, error: "Enter the milestone date." };
+  return { ok: true, title, body: bodyText, loggedAt };
+}
+
+export function parseBuildSubmission(body: unknown):
+  | {
+      ok: true;
+      ownerName: string;
+      instagram: string | null;
+      year: number | null;
+      make: string;
+      model: string;
+      horsepower: number | null;
+      engineMods: string;
+      suspension: string;
+      wheelsTires: string;
+      buildStory: string;
+      futurePlans: string;
+      photos: string[];
+      publishingPermission: boolean;
+    }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Fill out the Submit Your Build form." };
+  const ownerName = textField(record, "ownerName");
+  const instagram = optionalHandle(textField(record, "instagram"));
+  const year = optionalYear(record.year);
+  const make = textField(record, "make");
+  const model = textField(record, "model");
+  const horsepower = optionalHorsepower(record.horsepower);
+  const engineMods = textField(record, "engineMods");
+  const suspension = textField(record, "suspension");
+  const wheelsTires = textField(record, "wheelsTires");
+  const buildStory = textField(record, "buildStory");
+  const futurePlans = textField(record, "futurePlans");
+  const photos = Array.isArray(record.photos) ? record.photos.filter((item): item is string => typeof item === "string") : [];
+  if (ownerName.length < 2 || ownerName.length > 80) return { ok: false, error: "Enter the owner name or username." };
+  if (!instagram.ok) return { ok: false, error: "Enter a valid Instagram handle, or leave it blank." };
+  if (!year.ok || year.value == null) return { ok: false, error: "Enter the vehicle year." };
+  if (make.length < 1 || make.length > 60) return { ok: false, error: "Enter the vehicle make." };
+  if (model.length < 1 || model.length > 60) return { ok: false, error: "Enter the vehicle model." };
+  if (!horsepower.ok) return { ok: false, error: "Enter horsepower as a whole number, or leave it blank." };
+  if (engineMods.length < 2 || engineMods.length > 2000) return { ok: false, error: "Describe the engine modifications." };
+  if (suspension.length < 2 || suspension.length > 2000) return { ok: false, error: "Describe the suspension setup." };
+  if (wheelsTires.length < 2 || wheelsTires.length > 2000) return { ok: false, error: "Enter the wheel and tire specifications." };
+  if (buildStory.length < 10 || buildStory.length > 4000) return { ok: false, error: "Tell the personal build story." };
+  if (futurePlans.length < 2 || futurePlans.length > 2000) return { ok: false, error: "Share the future modification plans." };
+  if (photos.length < 1 || photos.length > 5) return { ok: false, error: "Upload 1 to 5 vehicle photographs." };
+  if (photos.some((photo) => !/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photo) || photo.length > 1_400_000)) {
+    return { ok: false, error: "Each photo must be a JPEG, PNG, WebP, or GIF under about 1 MB." };
+  }
+  if (!asBool(record.publishingPermission)) return { ok: false, error: "Publishing permission is required before submitting." };
+  return {
+    ok: true,
+    ownerName,
+    instagram: instagram.value,
+    year: year.value,
+    make,
+    model,
+    horsepower: horsepower.value,
+    engineMods,
+    suspension,
+    wheelsTires,
+    buildStory,
+    futurePlans,
+    photos,
+    publishingPermission: true,
+  };
+}
+
+export function parseSpotlightModeration(body: unknown):
+  | { ok: true; action: "approve" | "decline" | "unpublish" | "delete"; featuredDate: string | null; adminNote: string | null }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Choose a moderation action." };
+  const action = textField(record, "action");
+  if (action !== "approve" && action !== "decline" && action !== "unpublish" && action !== "delete") {
+    return { ok: false, error: "Choose Approve, Decline, Unpublish, or Delete." };
+  }
+  const featuredDate = textField(record, "featuredDate") || null;
+  const adminNote = textField(record, "adminNote") || null;
+  if (featuredDate && !/^\d{4}-\d{2}-\d{2}$/.test(featuredDate)) return { ok: false, error: "Enter the featured date as YYYY-MM-DD." };
+  if (adminNote && adminNote.length > 500) return { ok: false, error: "Keep the note under 500 characters." };
+  return { ok: true, action, featuredDate, adminNote };
+}
+
+export function parseMediaItem(body: unknown):
+  | { ok: true; kind: "photo" | "video"; title: string; caption: string | null; image: string | null; videoUrl: string | null; published: boolean }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Add the media details." };
+  const kind = textField(record, "kind") === "video" ? "video" : "photo";
+  const title = textField(record, "title");
+  const caption = textField(record, "caption") || null;
+  const image = textField(record, "image") || null;
+  const videoUrl = textField(record, "videoUrl") || null;
+  if (title.length < 2 || title.length > 120) return { ok: false, error: "Enter a media title." };
+  if (caption && caption.length > 240) return { ok: false, error: "Keep the caption under 240 characters." };
+  if (kind === "photo") {
+    if (!image || !/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(image) || image.length > 1_400_000) {
+      return { ok: false, error: "Upload a JPEG, PNG, WebP, or GIF photo under about 1 MB." };
+    }
+  } else if (!videoUrl || !/^https:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com)\//i.test(videoUrl) || videoUrl.length > 300) {
+    return { ok: false, error: "Add a YouTube or Vimeo URL." };
+  }
+  return { ok: true, kind, title, caption, image, videoUrl, published: asBool(record.published) };
+}
+
+export function parseStaffRole(body: unknown): { ok: true; email: string; role: "admin" | "editor" } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Enter the staff email and role." };
+  const email = textField(record, "email").toLowerCase();
+  const role = textField(record, "role");
+  if (!emailPattern.test(email)) return { ok: false, error: "Enter a valid staff email." };
+  if (role !== "admin" && role !== "editor") return { ok: false, error: "Choose the admin or editor role." };
+  return { ok: true, email, role };
+}
+
+export function parseAnalyticsSettings(body: unknown):
+  | { ok: true; gaMeasurementId: string; gaEnabled: boolean; metaPixelId: string; metaEnabled: boolean }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Add the analytics settings." };
+  const gaMeasurementId = textField(record, "gaMeasurementId").toUpperCase();
+  const metaPixelId = textField(record, "metaPixelId");
+  if (gaMeasurementId && !/^G-[A-Z0-9]+$/.test(gaMeasurementId) && !/^UA-\d+-\d+$/.test(gaMeasurementId)) {
+    return { ok: false, error: "Enter a Google Analytics Measurement ID like G-XXXXXXXX, or leave it blank." };
+  }
+  if (metaPixelId && !/^\d{5,20}$/.test(metaPixelId)) return { ok: false, error: "Enter a numeric Meta Pixel ID, or leave it blank." };
+  return {
+    ok: true,
+    gaMeasurementId,
+    gaEnabled: asBool(record.gaEnabled) && Boolean(gaMeasurementId),
+    metaPixelId,
+    metaEnabled: asBool(record.metaEnabled) && Boolean(metaPixelId),
+  };
+}
+
+export function parseFeatureFlag(body: unknown): { ok: true; key: string; enabled: boolean } | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Choose a feature flag." };
+  const key = textField(record, "key");
+  if (!/^[a-z0-9_]{3,60}$/.test(key)) return { ok: false, error: "That feature flag could not be found." };
+  return { ok: true, key, enabled: asBool(record.enabled) };
+}
+
 export function parseRsvp(body: unknown): { ok: true; eventId: number; status: "going" | "interested" | "none" } | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "Choose Going or Interested." };
   const record = body as Record<string, unknown>;

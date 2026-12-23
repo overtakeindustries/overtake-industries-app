@@ -4,7 +4,7 @@ import { listBackInStockRequests } from "@/lib/commerce";
 import { jsonError } from "@/lib/http";
 
 export async function GET() {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("restock");
   if (blocked) return blocked;
   try {
     return NextResponse.json({ requests: await listBackInStockRequests() });

@@ -39,6 +39,8 @@ export function Shell({
             <ul className="mt-3 space-y-1 text-sm">
               <li><Link href="/shop" className="inline-flex min-h-10 items-center hover:text-accent-bright">Shop</Link></li>
               <li><Link href="/events" className="inline-flex min-h-10 items-center hover:text-accent-bright">Events</Link></li>
+              <li><Link href="/community" className="inline-flex min-h-10 items-center hover:text-accent-bright">Community</Link></li>
+              <li><Link href="/spotlight" className="inline-flex min-h-10 items-center hover:text-accent-bright">Build Spotlight</Link></li>
               <li><Link href="/#about" className="inline-flex min-h-10 items-center hover:text-accent-bright">About</Link></li>
               <li><Link href="/contact" className="inline-flex min-h-10 items-center hover:text-accent-bright">Contact</Link></li>
               <li><Link href="/faq" className="inline-flex min-h-10 items-center hover:text-accent-bright">FAQ</Link></li>

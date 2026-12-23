@@ -6,7 +6,7 @@ import { disableAdminTotp, enableAdminTotp, getAdminTotp, saveAdminTotp } from "
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, otpauthUrl, verifyTotp } from "@/lib/totp";
 
 export async function GET() {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("security");
   if (blocked) return blocked;
   const access = await getAdminAccess();
   if (access.status !== "ok") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
@@ -15,7 +15,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("security");
   if (blocked) return blocked;
   const access = await getAdminAccess();
   if (access.status !== "ok") return NextResponse.json({ error: "Admin access required." }, { status: 403 });

@@ -1,0 +1,83 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getPublicMember } from "@/lib/community";
+import { imagePath } from "@/lib/image-path";
+import { pageMetadata } from "@/lib/seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
+  const { username } = await params;
+  const member = await getPublicMember(username);
+  if (!member) {
+    return pageMetadata({
+      title: "Profile unavailable",
+      description: "This OTI member profile is private or could not be found.",
+      path: `/community/${username}`,
+    });
+  }
+  return pageMetadata({
+    title: member.displayName,
+    description: member.bio || `${member.displayName} on Overtake Industries Community.`,
+    path: `/community/${member.username}`,
+  });
+}
+
+export default async function CommunityMemberPage({ params }: { params: Promise<{ username: string }> }) {
+  const { username } = await params;
+  const member = await getPublicMember(username);
+  if (!member) notFound();
+
+  return (
+    <div className="mx-auto max-w-4xl px-5 py-8">
+      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Public garage</p>
+      <div className="mt-3 flex items-center gap-4">
+        {member.avatarImageId ? <img src={imagePath(member.avatarImageId) ?? ""} alt="" className="h-20 w-20 object-cover" /> : null}
+        <div>
+          <h1 className="text-4xl font-extrabold">{member.displayName}</h1>
+          <p className="text-sm text-white/60">@{member.username}</p>
+        </div>
+      </div>
+      {member.bio ? <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/75">{member.bio}</p> : null}
+      <div className="mt-4 flex flex-wrap gap-3 text-sm">
+        {member.instagram ? (
+          <a className="text-accent-bright" href={`https://www.instagram.com/${member.instagram}/`} target="_blank" rel="noreferrer">
+            Instagram
+          </a>
+        ) : null}
+        {member.tiktok ? (
+          <a className="text-accent-bright" href={`https://www.tiktok.com/@${member.tiktok}`} target="_blank" rel="noreferrer">
+            TikTok
+          </a>
+        ) : null}
+        {member.youtube ? (
+          <a className="text-accent-bright" href={`https://www.youtube.com/@${member.youtube}`} target="_blank" rel="noreferrer">
+            YouTube
+          </a>
+        ) : null}
+        {member.website ? (
+          <a className="text-accent-bright" href={member.website} target="_blank" rel="noreferrer">
+            Website
+          </a>
+        ) : null}
+      </div>
+
+      <section className="mt-10">
+        <h2 className="text-3xl font-extrabold">My Garage</h2>
+        {member.vehicles.length === 0 ? (
+          <p className="mt-3 text-sm text-white/65">This member has not added a vehicle yet.</p>
+        ) : (
+          <ul className="mt-4 space-y-6">
+            {member.vehicles.map((vehicle) => (
+              <li key={vehicle.id} className="border border-white/10 bg-[#121212] p-4">
+                <h3 className="text-2xl font-extrabold">{[vehicle.year, vehicle.make, vehicle.model, vehicle.trim].filter(Boolean).join(" ")}</h3>
+                {vehicle.horsepower != null ? <p className="mt-1 text-sm text-white/65">{vehicle.horsepower} hp</p> : null}
+                {vehicle.photoIds[0] ? <img src={imagePath(vehicle.photoIds[0]) ?? ""} alt="" className="mt-3 aspect-[4/3] w-full object-cover" /> : null}
+                {vehicle.specs ? <p className="mt-3 text-sm text-white/75">{vehicle.specs}</p> : null}
+                {vehicle.modifications ? <p className="mt-2 text-sm text-white/75">{vehicle.modifications}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

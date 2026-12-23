@@ -5,7 +5,7 @@ import { lookupCheckin, recordCheckin } from "@/lib/records";
 import { parseCheckinToken } from "@/lib/validate";
 
 export async function POST(request: Request) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const body = (await readJson(request)) as { token?: unknown; confirm?: unknown } | null;
   const token = parseCheckinToken(body?.token);

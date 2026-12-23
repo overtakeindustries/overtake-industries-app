@@ -1,0 +1,326 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { GarageManager } from "./GarageManager";
+import { LogoutButton } from "./LogoutButton";
+import { PhotoPicker } from "./PhotoPicker";
+import { imagePath } from "@/lib/image-path";
+import { eventParts, money, orderDate, paymentLabel } from "@/lib/format";
+import { shopProductPath } from "@/lib/shopify-handles";
+import type { GarageVehicle, OrderSummary, SavedRsvp, UserProfile, WishlistItem } from "@/lib/types";
+
+const TABS = [
+  { id: "profile", label: "Profile" },
+  { id: "garage", label: "My Garage" },
+  { id: "saved", label: "Saved" },
+  { id: "events", label: "Events" },
+  { id: "settings", label: "Settings" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+export function AccountHub({
+  profile: initialProfile,
+  vehicles,
+  saved,
+  rsvps,
+  orders,
+  staff,
+}: {
+  profile: UserProfile;
+  vehicles: GarageVehicle[];
+  saved: WishlistItem[];
+  rsvps: SavedRsvp[];
+  orders: OrderSummary[];
+  staff: boolean;
+}) {
+  const [tab, setTab] = useState<TabId>("profile");
+  const [profile, setProfile] = useState(initialProfile);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const now = Date.now();
+  const upcoming = useMemo(() => rsvps.filter((item) => new Date(item.event.startsAt).getTime() > now && !item.event.canceledAt), [rsvps, now]);
+  const previous = useMemo(() => rsvps.filter((item) => new Date(item.event.startsAt).getTime() <= now || item.event.canceledAt || item.checkedInAt), [rsvps, now]);
+
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/account/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        displayName: form.get("displayName"),
+        username: form.get("username"),
+        bio: form.get("bio"),
+        instagram: form.get("instagram"),
+        tiktok: form.get("tiktok"),
+        youtube: form.get("youtube"),
+        website: form.get("website"),
+        profilePublic: form.get("profilePublic") === "on",
+        avatarDataUrl: form.get("avatarDataUrl") || "",
+      }),
+    });
+    const data = (await response.json()) as { profile?: UserProfile; error?: string };
+    if (!response.ok) {
+      setError(data.error || "Could not save the profile.");
+      return;
+    }
+    if (data.profile) setProfile(data.profile);
+    setNotice("Profile saved.");
+  }
+
+  return (
+    <div>
+      <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-2">
+        {TABS.map((entry) => (
+          <button key={entry.id} type="button" className={`pill shrink-0 ${tab === entry.id ? "pill-on" : ""}`} aria-pressed={tab === entry.id} onClick={() => setTab(entry.id)}>
+            {entry.label}
+          </button>
+        ))}
+      </div>
+
+      <div hidden={tab !== "profile"}>
+        <form onSubmit={saveProfile} className="mt-6 border border-white/10 bg-[#121212] p-4">
+          <h2 className="text-2xl font-extrabold">Profile & privacy</h2>
+          <p className="mt-2 text-sm text-white/65">Profiles stay private until you opt in. Public profiles appear at /community/username.</p>
+          <div className="mt-4 flex items-center gap-4">
+            {profile.avatarImageId ? (
+              <img src={imagePath(profile.avatarImageId) ?? ""} alt="" className="h-20 w-20 object-cover" />
+            ) : (
+              <div className="flex h-20 w-20 items-center justify-center border border-white/15 text-xs uppercase tracking-[0.12em] text-white/45">No photo</div>
+            )}
+            <PhotoPicker
+              label="Upload profile picture"
+              onPicked={async (photos) => {
+                const input = document.querySelector<HTMLInputElement>('input[name="avatarDataUrl"]');
+                if (input) input.value = photos[0] ?? "";
+                setNotice("Photo ready. Save the profile to keep it.");
+              }}
+            />
+          </div>
+          <input type="hidden" name="avatarDataUrl" />
+          <div className="mt-4 grid gap-3">
+            <label>
+              <span className="field-label">Display name</span>
+              <input className="field" name="displayName" defaultValue={profile.displayName} required />
+            </label>
+            <label>
+              <span className="field-label">Username</span>
+              <input className="field" name="username" defaultValue={profile.username ?? ""} placeholder="your_handle" />
+            </label>
+            <label>
+              <span className="field-label">Bio</span>
+              <textarea className="field py-3" name="bio" defaultValue={profile.bio} />
+            </label>
+            <label>
+              <span className="field-label">Instagram</span>
+              <input className="field" name="instagram" defaultValue={profile.instagram ?? ""} />
+            </label>
+            <label>
+              <span className="field-label">TikTok</span>
+              <input className="field" name="tiktok" defaultValue={profile.tiktok ?? ""} />
+            </label>
+            <label>
+              <span className="field-label">YouTube</span>
+              <input className="field" name="youtube" defaultValue={profile.youtube ?? ""} />
+            </label>
+            <label>
+              <span className="field-label">Website</span>
+              <input className="field" name="website" defaultValue={profile.website ?? ""} placeholder="https://" />
+            </label>
+            <label className="flex items-center gap-3 text-sm">
+              <input type="checkbox" name="profilePublic" defaultChecked={profile.profilePublic} />
+              Make my profile and My Garage public
+            </label>
+          </div>
+          {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+          {notice ? <p className="mt-3 text-sm text-white/80">{notice}</p> : null}
+          <button className="btn btn-primary mt-4" type="submit">
+            Save profile
+          </button>
+        </form>
+      </div>
+
+      <div hidden={tab !== "garage"}>
+        <section className="mt-6">
+          <h2 className="text-2xl font-extrabold">My Garage</h2>
+          <GarageManager initialVehicles={vehicles} />
+        </section>
+      </div>
+
+      <div hidden={tab !== "saved"}>
+        <section className="mt-6">
+          <h2 className="text-2xl font-extrabold">Saved merchandise</h2>
+          {saved.length === 0 ? (
+            <p className="mt-3 text-sm text-white/65">Nothing saved yet. Tap the heart on a product to keep it here.</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
+              {saved.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 py-4">
+                  <Link href={shopProductPath(item.productHandle)} className="h-16 w-16 shrink-0 border border-white/10 bg-[#2a2a2a]">
+                    <img src={item.image} alt="" className="h-full w-full object-contain" />
+                  </Link>
+                  <Link href={shopProductPath(item.productHandle)} className="font-bold">
+                    {item.productName}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h2 className="mt-10 text-2xl font-extrabold">Orders</h2>
+          {orders.length === 0 ? (
+            <p className="mt-3 text-sm text-white/65">Paid orders are confirmed by Shopify email after checkout. Older order requests saved in this app still appear here.</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
+              {orders.map((order) => (
+                <li key={order.publicId} className="flex items-center justify-between gap-3 py-4">
+                  <div>
+                    <Link href={`/orders/${order.publicId}`} className="font-bold">
+                      {order.publicId}
+                    </Link>
+                    <p className="text-sm text-white/60">
+                      {orderDate(order.createdAt)} · {order.itemCount} {order.itemCount === 1 ? "item" : "items"} · {paymentLabel(order.paymentStatus)}
+                    </p>
+                  </div>
+                  <span className="font-bold">{money(order.subtotalCents)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div hidden={tab !== "events"}>
+        <section className="mt-6 space-y-8">
+          <div>
+            <h2 className="text-2xl font-extrabold">Event reservations</h2>
+            {upcoming.length === 0 ? (
+              <p className="mt-3 text-sm text-white/65">No upcoming RSVPs. Open Events when an official meet is published.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
+                {upcoming.map((rsvp) => (
+                  <li key={rsvp.event.id} className="flex items-center justify-between gap-3 py-4">
+                    <div>
+                      <Link href={`/events/${rsvp.event.slug}`} className="font-bold">
+                        {rsvp.event.title}
+                      </Link>
+                      <p className="text-sm text-white/60">{eventParts(rsvp.event.startsAt).full}</p>
+                    </div>
+                    {rsvp.status === "going" && rsvp.checkinToken ? (
+                      <Link href={`/events/${rsvp.event.slug}`} className="text-xs font-bold text-accent-bright">
+                        View pass
+                      </Link>
+                    ) : (
+                      <span className="border border-white/20 px-2 py-1 text-xs font-extrabold uppercase tracking-[0.12em]">{rsvp.status === "going" ? "Going" : "Interested"}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div>
+            <h2 className="text-2xl font-extrabold">Previous attendance</h2>
+            {previous.length === 0 ? (
+              <p className="mt-3 text-sm text-white/65">No previous event attendance yet.</p>
+            ) : (
+              <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
+                {previous.map((rsvp) => (
+                  <li key={rsvp.event.id} className="py-4">
+                    <Link href={`/events/${rsvp.event.slug}`} className="font-bold">
+                      {rsvp.event.title}
+                    </Link>
+                    <p className="text-sm text-white/60">
+                      {eventParts(rsvp.event.startsAt).full}
+                      {rsvp.checkedInAt ? " · Checked in" : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <div hidden={tab !== "settings"}>
+        <section className="mt-6 space-y-6">
+          <form
+            className="border border-white/10 bg-[#121212] p-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const response = await fetch("/api/account/preferences", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  notifyEvents: form.get("notifyEvents") === "on",
+                  notifyProducts: form.get("notifyProducts") === "on",
+                }),
+              });
+              const data = (await response.json()) as { profile?: UserProfile; error?: string };
+              if (!response.ok) setError(data.error || "Could not save preferences.");
+              else {
+                if (data.profile) setProfile(data.profile);
+                setNotice("Preferences saved.");
+              }
+            }}
+          >
+            <h2 className="text-2xl font-extrabold">Notification preferences</h2>
+            <label className="mt-4 flex items-center gap-3 text-sm">
+              <input type="checkbox" name="notifyEvents" defaultChecked={profile.notifyEvents} />
+              Event reminders
+            </label>
+            <label className="mt-3 flex items-center gap-3 text-sm">
+              <input type="checkbox" name="notifyProducts" defaultChecked={profile.notifyProducts} />
+              Product and newsletter updates
+            </label>
+            <button className="btn btn-primary mt-4" type="submit">
+              Save preferences
+            </button>
+          </form>
+
+          <form
+            className="border border-danger/40 bg-[#121212] p-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const response = await fetch("/api/account/delete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ password: form.get("password"), confirm: form.get("confirm") }),
+              });
+              const data = (await response.json()) as { error?: string };
+              if (!response.ok) {
+                setError(data.error || "Could not delete the account.");
+                return;
+              }
+              window.location.href = "/";
+            }}
+          >
+            <h2 className="text-2xl font-extrabold">Delete account</h2>
+            <p className="mt-2 text-sm text-white/65">This removes your sessions, garage, and public profile. Type DELETE and enter your password to confirm.</p>
+            <input className="field mt-3" type="password" name="password" placeholder="Password" required />
+            <input className="field mt-3" name="confirm" placeholder="Type DELETE" required />
+            <button className="btn btn-danger mt-4" type="submit">
+              Delete my account
+            </button>
+          </form>
+        </section>
+      </div>
+
+      {error && tab !== "profile" ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
+      {notice && tab !== "profile" ? <p className="mt-4 text-sm text-white/80">{notice}</p> : null}
+
+      <div className="mt-10 flex flex-wrap gap-3">
+        {staff ? (
+          <Link href="/admin" className="btn btn-ghost">
+            Admin
+          </Link>
+        ) : null}
+        <LogoutButton />
+      </div>
+    </div>
+  );
+}

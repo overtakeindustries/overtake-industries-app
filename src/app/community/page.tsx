@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SpotlightCard, SubmitBuildCard } from "@/components/SpotlightCard";
+import { listApprovedSpotlights, listPublicGarages } from "@/lib/community";
+import { imagePath } from "@/lib/image-path";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Community",
+  description: "OTI Build Spotlight features, public member garages, and a place to submit your build.",
+  path: "/community",
+});
+
+export default async function CommunityPage() {
+  const [builds, members] = await Promise.all([listApprovedSpotlights(), listPublicGarages()]);
+  return (
+    <div className="mx-auto max-w-6xl px-5 py-8">
+      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">OTI Community</p>
+      <h1 className="text-4xl font-extrabold">Community</h1>
+      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/70">
+        Approved Build Spotlight features and public member garages. Profiles stay private until a member opts in.
+      </p>
+      <div className="mt-6">
+        <Link href="/spotlight/submit" className="btn btn-primary">
+          Submit Your Build
+        </Link>
+      </div>
+
+      <section className="mt-10">
+        <h2 className="text-3xl font-extrabold">OTI Build Spotlight</h2>
+        {builds.length === 0 ? (
+          <div className="mt-4">
+            <SubmitBuildCard />
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-6 md:grid-cols-2">
+            {builds.map((build) => (
+              <SpotlightCard key={build.id} build={build} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-12">
+        <h2 className="text-3xl font-extrabold">Public member garages</h2>
+        {members.length === 0 ? (
+          <p className="mt-3 text-sm text-white/65">No public member garages yet. Members can opt in from Account → Profile.</p>
+        ) : (
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {members.map((member) => (
+              <li key={member.username} className="border border-white/10 bg-[#121212] p-4">
+                <div className="flex items-center gap-3">
+                  {member.avatarImageId ? (
+                    <img src={imagePath(member.avatarImageId) ?? ""} alt="" className="h-12 w-12 object-cover" />
+                  ) : (
+                    <div className="h-12 w-12 border border-white/15" />
+                  )}
+                  <div>
+                    <Link href={`/community/${member.username}`} className="font-extrabold">
+                      {member.displayName}
+                    </Link>
+                    <p className="text-sm text-white/55">@{member.username}</p>
+                  </div>
+                </div>
+                {member.bio ? <p className="mt-3 text-sm text-white/70">{member.bio}</p> : null}
+                <p className="mt-2 text-xs uppercase tracking-[0.12em] text-white/45">
+                  {member.vehicles.length} {member.vehicles.length === 1 ? "vehicle" : "vehicles"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -555,6 +555,221 @@ const PHASE2_TABLES_POSTGRES = `
     CREATE INDEX IF NOT EXISTS idx_back_in_stock_created ON back_in_stock_requests(created_at);
 `;
 
+const PHASE4_TABLES_SQLITE = `
+    CREATE TABLE IF NOT EXISTS stored_images (
+      id INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL,
+      owner_user_id INTEGER,
+      mime TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS garage_vehicles (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      year INTEGER,
+      make TEXT NOT NULL,
+      model TEXT NOT NULL,
+      trim TEXT,
+      horsepower INTEGER,
+      specs TEXT,
+      modifications TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS garage_vehicle_photos (
+      id INTEGER PRIMARY KEY,
+      vehicle_id INTEGER NOT NULL REFERENCES garage_vehicles(id) ON DELETE CASCADE,
+      image_id INTEGER NOT NULL REFERENCES stored_images(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS garage_build_logs (
+      id INTEGER PRIMARY KEY,
+      vehicle_id INTEGER NOT NULL REFERENCES garage_vehicles(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      logged_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS build_submissions (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      owner_name TEXT NOT NULL,
+      instagram TEXT,
+      year INTEGER,
+      make TEXT NOT NULL,
+      model TEXT NOT NULL,
+      horsepower INTEGER,
+      engine_mods TEXT NOT NULL,
+      suspension TEXT NOT NULL,
+      wheels_tires TEXT NOT NULL,
+      build_story TEXT NOT NULL,
+      future_plans TEXT NOT NULL,
+      featured_date TEXT,
+      publishing_permission INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      admin_note TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS build_submission_photos (
+      id INTEGER PRIMARY KEY,
+      submission_id INTEGER NOT NULL REFERENCES build_submissions(id) ON DELETE CASCADE,
+      image_id INTEGER NOT NULL REFERENCES stored_images(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS media_items (
+      id INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      caption TEXT,
+      image_id INTEGER REFERENCES stored_images(id) ON DELETE SET NULL,
+      video_url TEXT,
+      published INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS staff_roles (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'editor')),
+      created_at TEXT NOT NULL,
+      created_by INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS feature_flags (
+      key TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_garage_user ON garage_vehicles(user_id);
+    CREATE INDEX IF NOT EXISTS idx_garage_photos_vehicle ON garage_vehicle_photos(vehicle_id);
+    CREATE INDEX IF NOT EXISTS idx_garage_logs_vehicle ON garage_build_logs(vehicle_id);
+    CREATE INDEX IF NOT EXISTS idx_build_status ON build_submissions(status);
+    CREATE INDEX IF NOT EXISTS idx_build_photos_submission ON build_submission_photos(submission_id);
+    CREATE INDEX IF NOT EXISTS idx_media_published ON media_items(published);
+    CREATE INDEX IF NOT EXISTS idx_stored_images_owner ON stored_images(owner_user_id);
+`;
+
+const PHASE4_TABLES_POSTGRES = `
+    CREATE TABLE IF NOT EXISTS stored_images (
+      id SERIAL PRIMARY KEY,
+      kind TEXT NOT NULL,
+      owner_user_id INTEGER,
+      mime TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS garage_vehicles (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      year INTEGER,
+      make TEXT NOT NULL,
+      model TEXT NOT NULL,
+      trim TEXT,
+      horsepower INTEGER,
+      specs TEXT,
+      modifications TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS garage_vehicle_photos (
+      id SERIAL PRIMARY KEY,
+      vehicle_id INTEGER NOT NULL REFERENCES garage_vehicles(id) ON DELETE CASCADE,
+      image_id INTEGER NOT NULL REFERENCES stored_images(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS garage_build_logs (
+      id SERIAL PRIMARY KEY,
+      vehicle_id INTEGER NOT NULL REFERENCES garage_vehicles(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      logged_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS build_submissions (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      owner_name TEXT NOT NULL,
+      instagram TEXT,
+      year INTEGER,
+      make TEXT NOT NULL,
+      model TEXT NOT NULL,
+      horsepower INTEGER,
+      engine_mods TEXT NOT NULL,
+      suspension TEXT NOT NULL,
+      wheels_tires TEXT NOT NULL,
+      build_story TEXT NOT NULL,
+      future_plans TEXT NOT NULL,
+      featured_date TEXT,
+      publishing_permission INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      admin_note TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS build_submission_photos (
+      id SERIAL PRIMARY KEY,
+      submission_id INTEGER NOT NULL REFERENCES build_submissions(id) ON DELETE CASCADE,
+      image_id INTEGER NOT NULL REFERENCES stored_images(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS media_items (
+      id SERIAL PRIMARY KEY,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      caption TEXT,
+      image_id INTEGER REFERENCES stored_images(id) ON DELETE SET NULL,
+      video_url TEXT,
+      published INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS staff_roles (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'editor')),
+      created_at TEXT NOT NULL,
+      created_by INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS feature_flags (
+      key TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_garage_user ON garage_vehicles(user_id);
+    CREATE INDEX IF NOT EXISTS idx_garage_photos_vehicle ON garage_vehicle_photos(vehicle_id);
+    CREATE INDEX IF NOT EXISTS idx_garage_logs_vehicle ON garage_build_logs(vehicle_id);
+    CREATE INDEX IF NOT EXISTS idx_build_status ON build_submissions(status);
+    CREATE INDEX IF NOT EXISTS idx_build_photos_submission ON build_submission_photos(submission_id);
+    CREATE INDEX IF NOT EXISTS idx_media_published ON media_items(published);
+    CREATE INDEX IF NOT EXISTS idx_stored_images_owner ON stored_images(owner_user_id);
+`;
+
+const FEATURE_FLAG_SEED: Array<[string, string]> = [
+  ["oti_media_bookings", "OTI Media Bookings"],
+  ["oti_angels", "OTI Angels"],
+  ["sfbs_performance", "SFBS Performance"],
+  ["oti_vip_memberships", "OTI VIP Memberships"],
+  ["brand_ambassadors", "Brand Ambassadors"],
+  ["sponsorship_applications", "Sponsorship Applications"],
+  ["vendor_portals", "Vendor Portals"],
+  ["automotive_detailing", "Automotive Detailing"],
+  ["exclusive_collections", "Exclusive Collections"],
+  ["customer_loyalty_rewards", "Customer Loyalty Rewards"],
+];
+
+async function seedFeatureFlags(sql: SqlClient) {
+  for (const [key, label] of FEATURE_FLAG_SEED) {
+    await sql.run(
+      `INSERT INTO feature_flags (key, label, enabled) VALUES (?, ?, 0)
+       ON CONFLICT(key) DO UPDATE SET label = excluded.label`,
+      [key, label],
+    );
+  }
+}
+
 async function migrate(sql: SqlClient) {
   if (usingPostgres()) {
     await sql.exec(POSTGRES_SCHEMA);
@@ -583,7 +798,21 @@ async function migrate(sql: SqlClient) {
     `);
     await sql.exec(PHASE3_TABLES_POSTGRES);
     await sql.exec(PHASE2_TABLES_POSTGRES);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_image_id INTEGER`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS instagram TEXT`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS tiktok TEXT`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS youtube TEXT`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS website TEXT`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_public INTEGER NOT NULL DEFAULT 0`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS notify_products INTEGER NOT NULL DEFAULT 1`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TEXT`);
+    await sql.exec(PHASE4_TABLES_POSTGRES);
+    await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
     await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
+    await seedFeatureFlags(sql);
     return;
   }
   await sql.exec(SQLITE_SCHEMA);
@@ -612,7 +841,21 @@ async function migrate(sql: SqlClient) {
   `);
   await sql.exec(PHASE3_TABLES_SQLITE);
   await sql.exec(PHASE2_TABLES_SQLITE);
+  await sqliteAddColumn(sql, "users", "username", "TEXT");
+  await sqliteAddColumn(sql, "users", "display_name", "TEXT");
+  await sqliteAddColumn(sql, "users", "bio", "TEXT");
+  await sqliteAddColumn(sql, "users", "avatar_image_id", "INTEGER");
+  await sqliteAddColumn(sql, "users", "instagram", "TEXT");
+  await sqliteAddColumn(sql, "users", "tiktok", "TEXT");
+  await sqliteAddColumn(sql, "users", "youtube", "TEXT");
+  await sqliteAddColumn(sql, "users", "website", "TEXT");
+  await sqliteAddColumn(sql, "users", "profile_public", "INTEGER NOT NULL DEFAULT 0");
+  await sqliteAddColumn(sql, "users", "notify_products", "INTEGER NOT NULL DEFAULT 1");
+  await sqliteAddColumn(sql, "users", "deleted_at", "TEXT");
+  await sql.exec(PHASE4_TABLES_SQLITE);
+  await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
   await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
+  await seedFeatureFlags(sql);
 }
 
 async function seedProductsIfEmpty(sql: SqlClient) {
@@ -944,8 +1187,11 @@ export async function getNextEvent(): Promise<EventItem | null> {
 
 export async function findAuthUser(email: string): Promise<AuthUser | null> {
   const sql = await getDb();
-  const row = await sql.one<AuthUser & { id: number | string }>(`SELECT id, name, email, password_hash FROM users WHERE email = ?`, [email]);
-  if (!row) return null;
+  const row = await sql.one<AuthUser & { id: number | string; deleted_at?: string | null }>(
+    `SELECT id, name, email, password_hash, deleted_at FROM users WHERE email = ?`,
+    [email],
+  );
+  if (!row || row.deleted_at) return null;
   return { id: num(row.id), name: row.name, email: row.email, password_hash: row.password_hash };
 }
 
@@ -975,13 +1221,13 @@ export async function createSession(userId: number) {
 
 export async function getUserBySession(token: string): Promise<PublicUser | null> {
   const sql = await getDb();
-  const row = await sql.one<PublicUser & { expires_at: string; id: number | string }>(
-    `SELECT u.id, u.name, u.email, s.expires_at
+  const row = await sql.one<PublicUser & { expires_at: string; id: number | string; deleted_at?: string | null }>(
+    `SELECT u.id, u.name, u.email, s.expires_at, u.deleted_at
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`,
     [token],
   );
-  if (!row) return null;
+  if (!row || row.deleted_at) return null;
   if (row.expires_at < now()) {
     await sql.run(`DELETE FROM sessions WHERE token = ?`, [token]);
     return null;
