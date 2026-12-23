@@ -6,42 +6,53 @@ import { AdminCheckin } from "./AdminCheckin";
 import { AdminCustomers } from "./AdminCustomers";
 import { AdminEvents } from "./AdminEvents";
 import { AdminInquiries } from "./AdminInquiries";
+import { AdminMedia } from "./AdminMedia";
 import { AdminOverview } from "./AdminOverview";
 import { AdminReminders } from "./AdminReminders";
 import { AdminReviews } from "./AdminReviews";
 import { AdminSecurity } from "./AdminSecurity";
+import { AdminSettings } from "./AdminSettings";
 import { AdminSiteContent } from "./AdminSiteContent";
+import { AdminSpotlight } from "./AdminSpotlight";
+import { AdminStaff } from "./AdminStaff";
 import { AdminSubscribers } from "./AdminSubscribers";
-import type { AdminEvent, EventNotificationSubscriber } from "@/lib/types";
+import { permissionsFor } from "@/lib/staff-permissions";
+import type { AdminEvent, EventNotificationSubscriber, StaffPermission, StaffRole } from "@/lib/types";
 
-const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "events", label: "Events" },
-  { id: "content", label: "Site Content" },
-  { id: "inquiries", label: "Inquiries" },
-  { id: "subscribers", label: "Subscribers" },
-  { id: "customers", label: "Customers" },
-  { id: "reviews", label: "Reviews" },
-  { id: "restock", label: "Restock" },
-  { id: "security", label: "Security" },
-] as const;
-
-type TabId = (typeof TABS)[number]["id"];
+const TABS: Array<{ id: string; label: string; permission: StaffPermission }> = [
+  { id: "overview", label: "Overview", permission: "dashboard" },
+  { id: "events", label: "Events", permission: "events" },
+  { id: "content", label: "Site Content", permission: "content" },
+  { id: "spotlight", label: "Spotlight", permission: "spotlight" },
+  { id: "media", label: "Media", permission: "media" },
+  { id: "inquiries", label: "Inquiries", permission: "inquiries" },
+  { id: "subscribers", label: "Subscribers", permission: "subscribers" },
+  { id: "customers", label: "Customers", permission: "customers" },
+  { id: "reviews", label: "Reviews", permission: "reviews" },
+  { id: "restock", label: "Restock", permission: "restock" },
+  { id: "staff", label: "Staff", permission: "staff" },
+  { id: "settings", label: "Settings", permission: "settings" },
+  { id: "security", label: "Security", permission: "security" },
+];
 
 export function AdminDashboard({
   initialEvents,
   initialSubscribers,
+  role,
 }: {
   initialEvents: AdminEvent[];
   initialSubscribers: EventNotificationSubscriber[];
+  role: StaffRole;
 }) {
-  const [tab, setTab] = useState<TabId>("overview");
-  const current = useMemo(() => TABS.find((entry) => entry.id === tab) ?? TABS[0], [tab]);
+  const allowed = permissionsFor(role);
+  const tabs = TABS.filter((entry) => allowed.includes(entry.permission));
+  const [tab, setTab] = useState(tabs[0]?.id ?? "overview");
+  const current = useMemo(() => tabs.find((entry) => entry.id === tab) ?? tabs[0], [tab, tabs]);
 
   return (
     <div>
       <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-2">
-        {TABS.map((entry) => (
+        {tabs.map((entry) => (
           <button
             key={entry.id}
             type="button"
@@ -53,7 +64,7 @@ export function AdminDashboard({
           </button>
         ))}
       </div>
-      <p className="sr-only">{current.label}</p>
+      <p className="sr-only">{current?.label}</p>
       <div hidden={tab !== "overview"}>
         <AdminOverview />
       </div>
@@ -64,6 +75,12 @@ export function AdminDashboard({
       </div>
       <div hidden={tab !== "content"}>
         <AdminSiteContent />
+      </div>
+      <div hidden={tab !== "spotlight"}>
+        <AdminSpotlight />
+      </div>
+      <div hidden={tab !== "media"}>
+        <AdminMedia />
       </div>
       <div hidden={tab !== "inquiries"}>
         <AdminInquiries />
@@ -79,6 +96,12 @@ export function AdminDashboard({
       </div>
       <div hidden={tab !== "restock"}>
         <AdminBackInStock />
+      </div>
+      <div hidden={tab !== "staff"}>
+        <AdminStaff />
+      </div>
+      <div hidden={tab !== "settings"}>
+        <AdminSettings />
       </div>
       <div hidden={tab !== "security"}>
         <AdminSecurity />

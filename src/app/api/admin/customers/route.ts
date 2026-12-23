@@ -4,7 +4,7 @@ import { jsonError } from "@/lib/http";
 import { listAdminCustomers } from "@/lib/records";
 
 export async function GET() {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("customers");
   if (blocked) return blocked;
   try {
     return NextResponse.json({ customers: await listAdminCustomers() });

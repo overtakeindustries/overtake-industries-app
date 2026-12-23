@@ -6,7 +6,7 @@ import { getAdminOverview } from "@/lib/records";
 import { isShopifyConfigured } from "@/lib/shopify";
 
 export async function GET() {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("dashboard");
   if (blocked) return blocked;
   try {
     return NextResponse.json({

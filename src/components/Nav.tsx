@@ -13,6 +13,7 @@ type NavProps = {
 const links = [
   { href: "/shop", label: "Shop" },
   { href: "/events", label: "Events" },
+  { href: "/community", label: "Community" },
   { href: "/#about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
@@ -53,6 +54,9 @@ export function Nav({ cartCount, firstName }: NavProps) {
                 {cartCount > 9 ? "9+" : cartCount}
               </span>
             ) : null}
+          </Link>
+          <Link href="/community" className="text-sm font-bold uppercase tracking-[0.12em] text-white/80 md:hidden">
+            Community
           </Link>
           <Link href={firstName ? "/account" : "/login"} className="hidden text-sm font-bold md:inline">
             {firstName ?? "Log in"}

@@ -6,7 +6,7 @@ import { addGalleryImage, deleteGalleryImage, listGalleryImages } from "@/lib/re
 import { parseGalleryImage, parseId } from "@/lib/validate";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const id = parseId((await params).id);
   if (!id) return NextResponse.json({ error: "That event could not be found." }, { status: 404 });
@@ -18,7 +18,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const id = parseId((await params).id);
   if (!id) return NextResponse.json({ error: "That event could not be found." }, { status: 404 });
@@ -34,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const eventId = parseId((await params).id);
   const imageId = parseId(new URL(request.url).searchParams.get("imageId"));

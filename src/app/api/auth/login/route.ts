@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { isAdminEmail } from "@/lib/admin";
 import { authenticate, createSession } from "@/lib/auth";
+import { getStaffRole } from "@/lib/staff";
 import { SESSION_COOKIE, requestProtocol, sessionCookieOptions } from "@/lib/cookies";
 import { mergeGuestCart } from "@/lib/db";
 import { jsonError, readJson } from "@/lib/http";
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     const user = await authenticate(parsed.email, parsed.password);
     if (!user) return NextResponse.json({ error: "Email or password doesn't match." }, { status: 401 });
-    if (isAdminEmail(user.email)) {
+    if (await getStaffRole(user)) {
       const totp = await getAdminTotp(user.id);
       if (totp && Number(totp.enabled) === 1) {
         const challenge = await createTwoFactorChallenge(user.id);

@@ -4,9 +4,13 @@ import { EmptyEvents } from "@/components/EmptyEvents";
 import { EventNotifyForm } from "@/components/EventNotifyForm";
 import { ProductCard } from "@/components/ProductCard";
 import { RsvpControls } from "@/components/RsvpControls";
+import { SpotlightCard, SubmitBuildCard } from "@/components/SpotlightCard";
 import { listFeaturedShopProducts } from "@/lib/catalog";
 import { wishlistHandles } from "@/lib/commerce";
+import { listApprovedSpotlights, listPublishedMedia } from "@/lib/community";
 import { getRsvp, hasUpcomingPublishedEvent, listUpcomingEvents } from "@/lib/db";
+import { imagePath } from "@/lib/image-path";
+import { videoEmbedUrl } from "@/lib/video";
 import { eventParts } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
 import { getSiteContent } from "@/lib/records";
@@ -20,12 +24,14 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function HomePage() {
-  const [featured, upcomingEvents, hasUpcoming, viewer, content] = await Promise.all([
+  const [featured, upcomingEvents, hasUpcoming, viewer, content, spotlights, media] = await Promise.all([
     listFeaturedShopProducts(),
     listUpcomingEvents(),
     hasUpcomingPublishedEvent(),
     getViewer(),
     getSiteContent(),
+    listApprovedSpotlights(),
+    listPublishedMedia(),
   ]);
   const saved = viewer.user ? await wishlistHandles(viewer.user.id) : new Set<string>();
   const nextEvent = upcomingEvents[0] ?? null;
@@ -120,6 +126,58 @@ export default async function HomePage() {
           </div>
         )}
       </section>
+
+      <section className="mx-auto max-w-6xl px-5 pb-12" id="spotlight">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Community</p>
+            <h2 className="text-3xl font-extrabold">OTI Build Spotlight</h2>
+          </div>
+          <Link href="/spotlight" className="text-sm font-extrabold uppercase tracking-[0.12em] text-accent-bright">
+            View all
+          </Link>
+        </div>
+        {spotlights.length === 0 ? (
+          <SubmitBuildCard />
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2">
+            {spotlights.slice(0, 2).map((build) => (
+              <SpotlightCard key={build.id} build={build} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {media.length > 0 ? (
+        <section className="mx-auto max-w-6xl px-5 pb-12" id="media">
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">From the lot</p>
+              <h2 className="text-3xl font-extrabold">Media</h2>
+            </div>
+            <Link href="/media" className="text-sm font-extrabold uppercase tracking-[0.12em] text-accent-bright">
+              View all
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {media.slice(0, 3).map((item) => {
+              const embed = item.videoUrl ? videoEmbedUrl(item.videoUrl) : null;
+              return (
+                <article key={item.id} className="border border-white/10 bg-[#121212]">
+                  {item.kind === "photo" && item.imageId ? (
+                    <img src={imagePath(item.imageId) ?? ""} alt={item.title} className="aspect-[4/3] w-full object-cover" />
+                  ) : embed ? (
+                    <iframe title={item.title} src={embed} className="aspect-video w-full" allowFullScreen />
+                  ) : null}
+                  <div className="p-3">
+                    <h3 className="font-extrabold">{item.title}</h3>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mx-auto max-w-6xl px-5 py-14" id="about">
         <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">About Overtake Industries</p>

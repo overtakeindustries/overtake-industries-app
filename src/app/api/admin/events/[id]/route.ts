@@ -6,7 +6,7 @@ import { flyerOk } from "@/lib/images";
 import { parseEvent, parseId } from "@/lib/validate";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const { id: rawId } = await params;
   const id = parseId(rawId);
@@ -25,7 +25,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const { id: rawId } = await params;
   const id = parseId(rawId);

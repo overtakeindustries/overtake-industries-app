@@ -6,7 +6,7 @@ import { flyerOk } from "@/lib/images";
 import { parseEvent } from "@/lib/validate";
 
 export async function GET() {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   try {
     return NextResponse.json({ events: await listAdminEvents() });
@@ -16,7 +16,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const parsed = parseEvent(await readJson(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });

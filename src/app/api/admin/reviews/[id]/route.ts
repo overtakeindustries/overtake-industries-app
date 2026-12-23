@@ -5,7 +5,7 @@ import { jsonError, readJson } from "@/lib/http";
 import { parseId } from "@/lib/validate";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("reviews");
   if (blocked) return blocked;
   const id = parseId((await params).id);
   if (!id) return NextResponse.json({ error: "That review could not be found." }, { status: 404 });
@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("reviews");
   if (blocked) return blocked;
   const id = parseId((await params).id);
   if (!id) return NextResponse.json({ error: "That review could not be found." }, { status: 404 });

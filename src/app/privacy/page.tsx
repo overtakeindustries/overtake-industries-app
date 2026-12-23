@@ -26,10 +26,10 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Information we collect">
-        <p>We collect only what the app needs to run accounts, bags, RSVPs, waitlists, event notifications, contact submissions, vendor applications, and order requests.</p>
+        <p>We collect only what the app needs to run accounts, bags, RSVPs, waitlists, event notifications, contact submissions, vendor applications, order requests, My Garage, and Build Spotlight.</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <strong className="text-white">Accounts.</strong> Name, email address, and a password hash. We do not store the plain password.
+            <strong className="text-white">Accounts.</strong> Name, email address, and a password hash. We do not store the plain password. You can add a display name, username, bio, social links, profile photo, and notification preferences. Profiles stay private until you make them public.
           </li>
           <li>
             <strong className="text-white">Bags.</strong> The styles and quantities you add, tied to a guest cookie before login or to your account after login.
@@ -50,7 +50,10 @@ export default function PrivacyPage() {
             <strong className="text-white">Order requests.</strong> Name, email, optional phone number, shipping address, and the items in the bag. This app does not collect card numbers or charge a card.
           </li>
           <li>
-            <strong className="text-white">Future checkout and analytics.</strong> If Shopify checkout or optional analytics are connected later, those services will process payment or usage data under their own terms. This policy will be updated before that data is collected here.
+            <strong className="text-white">My Garage and Build Spotlight.</strong> Vehicle details, photos, and build notes you save, plus Spotlight submissions you send for review. Public pages show a garage only if you opt in, and a Spotlight feature only after OTI approves it.
+          </li>
+          <li>
+            <strong className="text-white">Optional analytics.</strong> Google Analytics or Meta Pixel scripts load only if the owner enters an ID and turns tracking on. Do Not Track and Global Privacy Control are respected. Tracking stays off by default.
           </li>
           <li>
             <strong className="text-white">Technical data.</strong> Session and guest cookies, and basic server logs needed to keep the site running.
@@ -101,7 +104,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Deleting your data">
         <p>
-          To access, correct, or delete your account, bag, RSVPs, notification email, or order requests, email{" "}
+          You can delete your account from Account → Settings with your password and a DELETE confirmation. To access, correct, or delete your account, bag, RSVPs, notification email, or order requests, you can also email{" "}
           <a href="mailto:overtakeindustry@gmail.com" className="font-bold text-white underline">
             overtakeindustry@gmail.com
           </a>{" "}

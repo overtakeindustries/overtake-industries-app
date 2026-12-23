@@ -5,7 +5,7 @@ import { listVendorApplications, updateVendorApplication } from "@/lib/records";
 import { parseId } from "@/lib/validate";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const id = parseId((await params).id);
   if (!id) return NextResponse.json({ error: "That event could not be found." }, { status: 404 });
@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("events");
   if (blocked) return blocked;
   const eventId = parseId((await params).id);
   if (!eventId) return NextResponse.json({ error: "That event could not be found." }, { status: 404 });

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { getAdminAccess } from "@/lib/admin";
+import { denyAdminApi, getAdminAccess } from "@/lib/admin";
 import { countEventNotificationSubscribers, listEventNotificationSubscribers } from "@/lib/db";
 import { jsonError } from "@/lib/http";
 
 async function deny() {
+  const blocked = await denyAdminApi("subscribers");
+  if (blocked) return blocked;
   const access = await getAdminAccess();
-  if (access.status === "anonymous") return NextResponse.json({ error: "Log in with an admin account." }, { status: 401 });
-  if (access.status === "forbidden") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+  if (access.status !== "ok") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   return null;
 }
 

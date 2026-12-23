@@ -380,3 +380,133 @@ export type PaymentSnapshot = {
   status: string;
   note: string;
 };
+
+export type StaffRole = "owner" | "admin" | "editor";
+
+export type StaffPermission =
+  | "dashboard"
+  | "events"
+  | "content"
+  | "inquiries"
+  | "subscribers"
+  | "customers"
+  | "reviews"
+  | "restock"
+  | "security"
+  | "backup"
+  | "spotlight"
+  | "media"
+  | "staff"
+  | "settings";
+
+export type UserProfile = {
+  id: number;
+  name: string;
+  email: string;
+  username: string | null;
+  displayName: string;
+  bio: string;
+  avatarImageId: number | null;
+  instagram: string | null;
+  tiktok: string | null;
+  youtube: string | null;
+  website: string | null;
+  profilePublic: boolean;
+  notifyEvents: boolean;
+  notifyProducts: boolean;
+};
+
+export type PublicMemberProfile = {
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarImageId: number | null;
+  instagram: string | null;
+  tiktok: string | null;
+  youtube: string | null;
+  website: string | null;
+  vehicles: GarageVehicle[];
+};
+
+export type GarageLog = {
+  id: number;
+  vehicleId: number;
+  title: string;
+  body: string;
+  loggedAt: string;
+  createdAt: string;
+};
+
+export type GarageVehicle = {
+  id: number;
+  userId: number;
+  year: number | null;
+  make: string;
+  model: string;
+  trim: string | null;
+  horsepower: number | null;
+  specs: string | null;
+  modifications: string | null;
+  photoIds: number[];
+  logs: GarageLog[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BuildSubmissionStatus = "pending" | "approved" | "declined" | "unpublished";
+
+export type BuildSubmission = {
+  id: number;
+  userId: number | null;
+  ownerName: string;
+  instagram: string | null;
+  year: number | null;
+  make: string;
+  model: string;
+  horsepower: number | null;
+  engineMods: string;
+  suspension: string;
+  wheelsTires: string;
+  buildStory: string;
+  futurePlans: string;
+  featuredDate: string | null;
+  publishingPermission: boolean;
+  status: BuildSubmissionStatus;
+  adminNote: string | null;
+  photoIds: number[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MediaItem = {
+  id: number;
+  kind: "photo" | "video";
+  title: string;
+  caption: string | null;
+  imageId: number | null;
+  videoUrl: string | null;
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StaffAccount = {
+  userId: number;
+  name: string;
+  email: string;
+  role: StaffRole;
+  createdAt: string;
+};
+
+export type FeatureFlag = {
+  key: string;
+  label: string;
+  enabled: boolean;
+};
+
+export type AnalyticsSettings = {
+  gaMeasurementId: string;
+  gaEnabled: boolean;
+  metaPixelId: string;
+  metaEnabled: boolean;
+};

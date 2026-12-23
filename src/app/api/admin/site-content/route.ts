@@ -5,7 +5,7 @@ import { getSiteContent, saveSiteContent } from "@/lib/records";
 import { parseSiteContent } from "@/lib/validate";
 
 export async function GET() {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("content");
   if (blocked) return blocked;
   try {
     return NextResponse.json({ content: await getSiteContent() });
@@ -15,7 +15,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const blocked = await denyAdminApi();
+  const blocked = await denyAdminApi("content");
   if (blocked) return blocked;
   const parsed = parseSiteContent(await readJson(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Assistant } from "next/font/google";
+import { AnalyticsScripts } from "@/components/AnalyticsScripts";
 import { Shell } from "@/components/Shell";
 import { getViewer } from "@/lib/identity";
 import { DEFAULT_OG_IMAGE, HOME_DESCRIPTION, HOME_TITLE, SITE_NAME, siteUrl } from "@/lib/seo";
@@ -55,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body className={`${assistant.className} overflow-x-hidden bg-ink text-white antialiased`}>
+        <AnalyticsScripts />
         <Shell cartCount={cart.count} firstName={firstName}>
           {children}
         </Shell>
