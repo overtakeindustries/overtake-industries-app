@@ -4,6 +4,8 @@ import bcrypt from "bcryptjs";
 import { asNumber, isUniqueViolation, withTransaction } from "./sql";
 import { StoreError, findAuthUser, getDb } from "./db";
 import { deleteStoredImage, saveStoredImage } from "./image-store";
+import { isUsernameReserved, RESERVED_USERNAME_ERROR } from "./reserved-usernames";
+import { getStaffRole } from "./staff";
 import type {
   AnalyticsSettings,
   BuildSubmission,
@@ -113,6 +115,12 @@ export async function updateUserProfile(
   if (!current) throw new StoreError(404, "That account could not be found.");
   if (input.profilePublic && !input.username) {
     throw new StoreError(400, "Choose a username before making your profile public.");
+  }
+  if (input.username) {
+    const role = await getStaffRole({ id: userId, email: current.email });
+    if (isUsernameReserved(input.username, { isOwner: role === "owner" })) {
+      throw new StoreError(400, RESERVED_USERNAME_ERROR);
+    }
   }
   let avatarId = current.avatarImageId;
   if (input.avatarDataUrl) {

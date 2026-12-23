@@ -1,5 +1,6 @@
 import { isContactCategory } from "./contact";
 import { pacificLocalToIso } from "./format";
+import { isUsernameReserved, RESERVED_USERNAME_ERROR, USERNAME_FORMAT_ERROR, type UsernameReserveOptions } from "./reserved-usernames";
 import type { AdmissionType, ContactInput, EventInput } from "./types";
 import type { SiteContent } from "./site-copy";
 
@@ -265,22 +266,6 @@ export function parseNotificationEmail(body: unknown): { ok: true; email: string
 }
 
 const USERNAME_PATTERN = /^[a-z0-9_]{3,24}$/;
-const RESERVED_USERNAMES = new Set([
-  "admin",
-  "account",
-  "community",
-  "spotlight",
-  "media",
-  "shop",
-  "events",
-  "login",
-  "signup",
-  "contact",
-  "about",
-  "api",
-  "oti",
-  "overtake",
-]);
 
 function asRecord(body: unknown) {
   return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
@@ -323,14 +308,15 @@ function optionalWebsite(value: string) {
   }
 }
 
-export function parseUsername(value: string) {
+export function parseUsername(value: string, options: UsernameReserveOptions = {}) {
   const username = value.trim().toLowerCase();
   if (!username) return { ok: true as const, value: null };
-  if (!USERNAME_PATTERN.test(username) || RESERVED_USERNAMES.has(username)) return { ok: false as const };
+  if (!USERNAME_PATTERN.test(username)) return { ok: false as const, error: USERNAME_FORMAT_ERROR };
+  if (isUsernameReserved(username, options)) return { ok: false as const, error: RESERVED_USERNAME_ERROR };
   return { ok: true as const, value: username };
 }
 
-export function parseProfile(body: unknown):
+export function parseProfile(body: unknown, options: UsernameReserveOptions = {}):
   | {
       ok: true;
       displayName: string;
@@ -347,7 +333,7 @@ export function parseProfile(body: unknown):
   const record = asRecord(body);
   if (!record) return { ok: false, error: "Add your profile details." };
   const displayName = textField(record, "displayName");
-  const username = parseUsername(textField(record, "username"));
+  const username = parseUsername(textField(record, "username"), options);
   const bio = textField(record, "bio");
   const instagram = optionalHandle(textField(record, "instagram"));
   const tiktok = optionalHandle(textField(record, "tiktok"));
@@ -355,7 +341,7 @@ export function parseProfile(body: unknown):
   const website = optionalWebsite(textField(record, "website"));
   const avatarDataUrl = textField(record, "avatarDataUrl") || null;
   if (displayName.length < 2 || displayName.length > 80) return { ok: false, error: "Enter a display name." };
-  if (!username.ok) return { ok: false, error: "Use a username of 3–24 letters, numbers, or underscores." };
+  if (!username.ok) return { ok: false, error: username.error };
   if (bio.length > 600) return { ok: false, error: "Keep the bio under 600 characters." };
   if (!instagram.ok) return { ok: false, error: "Enter a valid Instagram handle, or leave it blank." };
   if (!tiktok.ok) return { ok: false, error: "Enter a valid TikTok handle, or leave it blank." };

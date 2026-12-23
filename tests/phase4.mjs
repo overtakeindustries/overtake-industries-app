@@ -207,6 +207,23 @@ async function runFlows() {
     );
     assert.equal(publicTooSoon.status, 400);
 
+    const reservedAdmin = await member.fetch(
+      "/api/account/profile",
+      json({ displayName: "Night Driver", username: "adm1n", bio: "High desert nights.", profilePublic: false }, "PUT"),
+    );
+    assert.equal(reservedAdmin.status, 400);
+    assert.equal((await reservedAdmin.json()).error, "That username is reserved. Please choose another username.");
+    const reservedOwner = await member.fetch(
+      "/api/account/profile",
+      json({ displayName: "Night Driver", username: "founder", bio: "High desert nights.", profilePublic: false }, "PUT"),
+    );
+    assert.equal(reservedOwner.status, 400);
+    const allowedHandle = await member.fetch(
+      "/api/account/profile",
+      json({ displayName: "Night Driver", username: "modesto_cars", bio: "High desert nights.", profilePublic: false }, "PUT"),
+    );
+    assert.equal(allowedHandle.status, 200, await allowedHandle.clone().text());
+
     const savedProfile = await member.fetch(
       "/api/account/profile",
       json(
@@ -303,6 +320,21 @@ async function runFlows() {
     assert.equal(shopperAdmin.status, 403);
 
     const admin = await signup(app.base, "OTI Admin", "overtakeindustry@gmail.com");
+    const ownerFounder = await admin.fetch(
+      "/api/account/profile",
+      json({ displayName: "OTI Founder", username: "founder", bio: "Overtake Industries.", profilePublic: true }, "PUT"),
+    );
+    assert.equal(ownerFounder.status, 200, await ownerFounder.clone().text());
+    const founderPage = await fetch(`${app.base}/community/founder`);
+    assert.equal(founderPage.status, 200);
+    const founderHtml = await founderPage.text();
+    assert.match(founderHtml, /OTI Founder/);
+    assert.match(founderHtml, /founder/);
+    const ownerRoute = await admin.fetch(
+      "/api/account/profile",
+      json({ displayName: "OTI Founder", username: "login", bio: "Overtake Industries.", profilePublic: true }, "PUT"),
+    );
+    assert.equal(ownerRoute.status, 400);
     const pending = await admin.fetch("/api/admin/spotlight");
     assert.equal(pending.status, 200);
     const pendingBody = await pending.json();

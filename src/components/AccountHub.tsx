@@ -7,6 +7,7 @@ import { LogoutButton } from "./LogoutButton";
 import { PhotoPicker } from "./PhotoPicker";
 import { imagePath } from "@/lib/image-path";
 import { eventParts, money, orderDate, paymentLabel } from "@/lib/format";
+import { isUsernameReserved, RESERVED_USERNAME_ERROR, USERNAME_FORMAT_ERROR } from "@/lib/reserved-usernames";
 import { shopProductPath } from "@/lib/shopify-handles";
 import type { GarageVehicle, OrderSummary, SavedRsvp, UserProfile, WishlistItem } from "@/lib/types";
 
@@ -27,6 +28,7 @@ export function AccountHub({
   rsvps,
   orders,
   staff,
+  isOwner,
 }: {
   profile: UserProfile;
   vehicles: GarageVehicle[];
@@ -34,6 +36,7 @@ export function AccountHub({
   rsvps: SavedRsvp[];
   orders: OrderSummary[];
   staff: boolean;
+  isOwner: boolean;
 }) {
   const [tab, setTab] = useState<TabId>("profile");
   const [profile, setProfile] = useState(initialProfile);
@@ -48,6 +51,17 @@ export function AccountHub({
     setError("");
     setNotice("");
     const form = new FormData(event.currentTarget);
+    const username = String(form.get("username") ?? "")
+      .trim()
+      .toLowerCase();
+    if (username && !/^[a-z0-9_]{3,24}$/.test(username)) {
+      setError(USERNAME_FORMAT_ERROR);
+      return;
+    }
+    if (username && isUsernameReserved(username, { isOwner })) {
+      setError(RESERVED_USERNAME_ERROR);
+      return;
+    }
     const response = await fetch("/api/account/profile", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
