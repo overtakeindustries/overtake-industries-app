@@ -17,6 +17,7 @@ import {
 import type {
   AdminAttendee,
   AdminEvent,
+  AdmissionType,
   CartLine,
   CartSnapshot,
   ContactInput,
@@ -139,7 +140,18 @@ const SQLITE_SCHEMA = `
       location_detail TEXT NOT NULL,
       flyer TEXT NOT NULL,
       is_sample INTEGER NOT NULL DEFAULT 1,
-      featured INTEGER NOT NULL DEFAULT 0
+      featured INTEGER NOT NULL DEFAULT 0,
+      published INTEGER NOT NULL DEFAULT 1,
+      capacity INTEGER,
+      admission_type TEXT NOT NULL DEFAULT 'free',
+      ga_price_cents INTEGER,
+      vip_price_cents INTEGER,
+      ga_label TEXT,
+      vip_label TEXT,
+      vendor_registration_open INTEGER NOT NULL DEFAULT 0,
+      rules TEXT,
+      canceled_at TEXT,
+      cancel_message TEXT
     );
     CREATE TABLE IF NOT EXISTS rsvps (
       id INTEGER PRIMARY KEY,
@@ -148,6 +160,8 @@ const SQLITE_SCHEMA = `
       status TEXT NOT NULL CHECK (status IN ('going', 'interested')),
       created_at TEXT NOT NULL,
       reminder_sent_at TEXT,
+      checkin_token TEXT UNIQUE,
+      checked_in_at TEXT,
       UNIQUE (user_id, event_id)
     );
     CREATE TABLE IF NOT EXISTS orders (
@@ -249,7 +263,18 @@ const POSTGRES_SCHEMA = `
       location_detail TEXT NOT NULL,
       flyer TEXT NOT NULL,
       is_sample INTEGER NOT NULL DEFAULT 1,
-      featured INTEGER NOT NULL DEFAULT 0
+      featured INTEGER NOT NULL DEFAULT 0,
+      published INTEGER NOT NULL DEFAULT 1,
+      capacity INTEGER,
+      admission_type TEXT NOT NULL DEFAULT 'free',
+      ga_price_cents INTEGER,
+      vip_price_cents INTEGER,
+      ga_label TEXT,
+      vip_label TEXT,
+      vendor_registration_open INTEGER NOT NULL DEFAULT 0,
+      rules TEXT,
+      canceled_at TEXT,
+      cancel_message TEXT
     );
     CREATE TABLE IF NOT EXISTS rsvps (
       id SERIAL PRIMARY KEY,
@@ -258,6 +283,8 @@ const POSTGRES_SCHEMA = `
       status TEXT NOT NULL CHECK (status IN ('going', 'interested')),
       created_at TEXT NOT NULL,
       reminder_sent_at TEXT,
+      checkin_token TEXT UNIQUE,
+      checked_in_at TEXT,
       UNIQUE (user_id, event_id)
     );
     CREATE TABLE IF NOT EXISTS orders (
@@ -324,12 +351,155 @@ async function sqliteHasColumn(sql: SqlClient, table: string, column: string) {
   return columns.some((entry) => entry.name === column);
 }
 
+async function sqliteAddColumn(sql: SqlClient, table: string, column: string, definition: string) {
+  if (!(await sqliteHasColumn(sql, table, column))) {
+    await sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+const PHASE3_TABLES_SQLITE = `
+    CREATE TABLE IF NOT EXISTS contact_submissions (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      category TEXT NOT NULL,
+      message TEXT NOT NULL,
+      user_id INTEGER,
+      ip_hash TEXT,
+      created_at TEXT NOT NULL,
+      read_at TEXT,
+      resolved_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS event_waitlist (
+      id INTEGER PRIMARY KEY,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id INTEGER,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (event_id, email)
+    );
+    CREATE TABLE IF NOT EXISTS event_vendor_applications (
+      id INTEGER PRIMARY KEY,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      business_name TEXT NOT NULL,
+      phone TEXT,
+      details TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS event_gallery_images (
+      id INTEGER PRIMARY KEY,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      image TEXT NOT NULL,
+      caption TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS admin_totp (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      secret TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 0,
+      recovery_hashes TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS admin_2fa_challenges (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_contact_created ON contact_submissions(created_at);
+    CREATE INDEX IF NOT EXISTS idx_waitlist_event ON event_waitlist(event_id);
+    CREATE INDEX IF NOT EXISTS idx_vendor_event ON event_vendor_applications(event_id);
+    CREATE INDEX IF NOT EXISTS idx_gallery_event ON event_gallery_images(event_id);
+`;
+
+const PHASE3_TABLES_POSTGRES = `
+    CREATE TABLE IF NOT EXISTS contact_submissions (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      category TEXT NOT NULL,
+      message TEXT NOT NULL,
+      user_id INTEGER,
+      ip_hash TEXT,
+      created_at TEXT NOT NULL,
+      read_at TEXT,
+      resolved_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS event_waitlist (
+      id SERIAL PRIMARY KEY,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id INTEGER,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (event_id, email)
+    );
+    CREATE TABLE IF NOT EXISTS event_vendor_applications (
+      id SERIAL PRIMARY KEY,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      business_name TEXT NOT NULL,
+      phone TEXT,
+      details TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS event_gallery_images (
+      id SERIAL PRIMARY KEY,
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      image TEXT NOT NULL,
+      caption TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS admin_totp (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      secret TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 0,
+      recovery_hashes TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS admin_2fa_challenges (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_contact_created ON contact_submissions(created_at);
+    CREATE INDEX IF NOT EXISTS idx_waitlist_event ON event_waitlist(event_id);
+    CREATE INDEX IF NOT EXISTS idx_vendor_event ON event_vendor_applications(event_id);
+    CREATE INDEX IF NOT EXISTS idx_gallery_event ON event_gallery_images(event_id);
+`;
+
 async function migrate(sql: SqlClient) {
   if (usingPostgres()) {
     await sql.exec(POSTGRES_SCHEMA);
     await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS featured INTEGER NOT NULL DEFAULT 0`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS published INTEGER NOT NULL DEFAULT 1`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS capacity INTEGER`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS admission_type TEXT NOT NULL DEFAULT 'free'`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS ga_price_cents INTEGER`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS vip_price_cents INTEGER`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS ga_label TEXT`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS vip_label TEXT`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS vendor_registration_open INTEGER NOT NULL DEFAULT 0`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS rules TEXT`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS canceled_at TEXT`);
+    await sql.exec(`ALTER TABLE events ADD COLUMN IF NOT EXISTS cancel_message TEXT`);
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS event_reminders_opt_out INTEGER NOT NULL DEFAULT 0`);
     await sql.exec(`ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS reminder_sent_at TEXT`);
+    await sql.exec(`ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS checkin_token TEXT`);
+    await sql.exec(`ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS checked_in_at TEXT`);
     await sql.exec(`
       CREATE TABLE IF NOT EXISTS event_notification_subscribers (
         id SERIAL PRIMARY KEY,
@@ -337,18 +507,27 @@ async function migrate(sql: SqlClient) {
         created_at TEXT NOT NULL
       )
     `);
+    await sql.exec(PHASE3_TABLES_POSTGRES);
+    await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
     return;
   }
   await sql.exec(SQLITE_SCHEMA);
-  if (!(await sqliteHasColumn(sql, "events", "featured"))) {
-    await sql.exec(`ALTER TABLE events ADD COLUMN featured INTEGER NOT NULL DEFAULT 0`);
-  }
-  if (!(await sqliteHasColumn(sql, "users", "event_reminders_opt_out"))) {
-    await sql.exec(`ALTER TABLE users ADD COLUMN event_reminders_opt_out INTEGER NOT NULL DEFAULT 0`);
-  }
-  if (!(await sqliteHasColumn(sql, "rsvps", "reminder_sent_at"))) {
-    await sql.exec(`ALTER TABLE rsvps ADD COLUMN reminder_sent_at TEXT`);
-  }
+  await sqliteAddColumn(sql, "events", "featured", "INTEGER NOT NULL DEFAULT 0");
+  await sqliteAddColumn(sql, "events", "published", "INTEGER NOT NULL DEFAULT 1");
+  await sqliteAddColumn(sql, "events", "capacity", "INTEGER");
+  await sqliteAddColumn(sql, "events", "admission_type", "TEXT NOT NULL DEFAULT 'free'");
+  await sqliteAddColumn(sql, "events", "ga_price_cents", "INTEGER");
+  await sqliteAddColumn(sql, "events", "vip_price_cents", "INTEGER");
+  await sqliteAddColumn(sql, "events", "ga_label", "TEXT");
+  await sqliteAddColumn(sql, "events", "vip_label", "TEXT");
+  await sqliteAddColumn(sql, "events", "vendor_registration_open", "INTEGER NOT NULL DEFAULT 0");
+  await sqliteAddColumn(sql, "events", "rules", "TEXT");
+  await sqliteAddColumn(sql, "events", "canceled_at", "TEXT");
+  await sqliteAddColumn(sql, "events", "cancel_message", "TEXT");
+  await sqliteAddColumn(sql, "users", "event_reminders_opt_out", "INTEGER NOT NULL DEFAULT 0");
+  await sqliteAddColumn(sql, "rsvps", "reminder_sent_at", "TEXT");
+  await sqliteAddColumn(sql, "rsvps", "checkin_token", "TEXT");
+  await sqliteAddColumn(sql, "rsvps", "checked_in_at", "TEXT");
   await sql.exec(`
     CREATE TABLE IF NOT EXISTS event_notification_subscribers (
       id INTEGER PRIMARY KEY,
@@ -356,6 +535,8 @@ async function migrate(sql: SqlClient) {
       created_at TEXT NOT NULL
     )
   `);
+  await sql.exec(PHASE3_TABLES_SQLITE);
+  await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
 }
 
 async function seedProductsIfEmpty(sql: SqlClient) {
@@ -475,9 +656,33 @@ type EventRow = {
   flyer: string;
   is_sample: number | string;
   featured: number | string;
+  published?: number | string | null;
+  capacity?: number | string | null;
+  admission_type?: string | null;
+  ga_price_cents?: number | string | null;
+  vip_price_cents?: number | string | null;
+  ga_label?: string | null;
+  vip_label?: string | null;
+  vendor_registration_open?: number | string | null;
+  rules?: string | null;
+  canceled_at?: string | null;
+  cancel_message?: string | null;
+  going_count?: number | string | null;
 };
 
+function optionalInt(value: unknown) {
+  if (value == null || value === "") return null;
+  const parsed = num(value, Number.NaN);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function admissionType(value: unknown): AdmissionType {
+  return value === "paid" ? "paid" : "free";
+}
+
 function mapEvent(row: EventRow): EventItem {
+  const capacity = optionalInt(row.capacity);
+  const goingCount = num(row.going_count);
   return {
     id: num(row.id),
     slug: row.slug,
@@ -491,8 +696,29 @@ function mapEvent(row: EventRow): EventItem {
     flyer: row.flyer,
     isSample: flag(row.is_sample),
     featured: flag(row.featured),
+    published: row.published == null ? true : flag(row.published),
+    capacity,
+    admissionType: admissionType(row.admission_type),
+    gaPriceCents: optionalInt(row.ga_price_cents),
+    vipPriceCents: optionalInt(row.vip_price_cents),
+    gaLabel: row.ga_label?.trim() || null,
+    vipLabel: row.vip_label?.trim() || null,
+    vendorRegistrationOpen: flag(row.vendor_registration_open),
+    rules: row.rules?.trim() || null,
+    canceledAt: row.canceled_at ? asIso(row.canceled_at) || row.canceled_at : null,
+    cancelMessage: row.cancel_message?.trim() || null,
+    goingCount,
+    remainingSpots: capacity == null ? null : Math.max(0, capacity - goingCount),
   };
 }
+
+const EVENT_SELECT = `
+  SELECT e.*,
+         (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id AND r.status = 'going') AS going_count
+  FROM events e
+`;
+
+const PUBLIC_EVENT_WHERE = `e.is_sample = 0 AND COALESCE(e.published, 1) = 1`;
 
 const CART_SQL = `
   SELECT ci.id AS item_id, ci.qty, ci.variant_id, v.price_cents, v.color, v.size,
@@ -593,32 +819,48 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
 
 export async function listEvents(): Promise<EventItem[]> {
   const sql = await getDb();
-  return (await sql.all<EventRow>(`SELECT * FROM events WHERE is_sample = 0 ORDER BY featured DESC, starts_at ASC`)).map(mapEvent);
+  return (await sql.all<EventRow>(`${EVENT_SELECT} WHERE ${PUBLIC_EVENT_WHERE} ORDER BY e.featured DESC, e.starts_at ASC`)).map(mapEvent);
 }
 
 export async function listUpcomingEvents(): Promise<EventItem[]> {
   const sql = await getDb();
   return (
-    await sql.all<EventRow>(`SELECT * FROM events WHERE is_sample = 0 AND starts_at > ? ORDER BY featured DESC, starts_at ASC`, [now()])
+    await sql.all<EventRow>(
+      `${EVENT_SELECT} WHERE ${PUBLIC_EVENT_WHERE} AND e.canceled_at IS NULL AND e.starts_at > ? ORDER BY e.featured DESC, e.starts_at ASC`,
+      [now()],
+    )
+  ).map(mapEvent);
+}
+
+export async function listPastEvents(): Promise<EventItem[]> {
+  const sql = await getDb();
+  return (
+    await sql.all<EventRow>(
+      `${EVENT_SELECT} WHERE ${PUBLIC_EVENT_WHERE} AND (e.starts_at <= ? OR e.canceled_at IS NOT NULL) ORDER BY e.starts_at DESC`,
+      [now()],
+    )
   ).map(mapEvent);
 }
 
 export async function hasUpcomingPublishedEvent(): Promise<boolean> {
   const sql = await getDb();
-  const row = await sql.one<{ id: number | string }>(`SELECT id FROM events WHERE is_sample = 0 AND starts_at > ? LIMIT 1`, [now()]);
+  const row = await sql.one<{ id: number | string }>(
+    `SELECT id FROM events WHERE is_sample = 0 AND COALESCE(published, 1) = 1 AND canceled_at IS NULL AND starts_at > ? LIMIT 1`,
+    [now()],
+  );
   return Boolean(row);
 }
 
 export async function getEventBySlug(slug: string): Promise<EventItem | null> {
   const sql = await getDb();
-  const row = await sql.one<EventRow>(`SELECT * FROM events WHERE slug = ? AND is_sample = 0`, [slug]);
+  const row = await sql.one<EventRow>(`${EVENT_SELECT} WHERE e.slug = ? AND ${PUBLIC_EVENT_WHERE}`, [slug]);
   return row ? mapEvent(row) : null;
 }
 
 export async function getNextEvent(): Promise<EventItem | null> {
   const sql = await getDb();
   const upcomingReal = await sql.one<EventRow>(
-    `SELECT * FROM events WHERE starts_at > ? AND is_sample = 0 ORDER BY featured DESC, starts_at ASC LIMIT 1`,
+    `${EVENT_SELECT} WHERE e.starts_at > ? AND ${PUBLIC_EVENT_WHERE} AND e.canceled_at IS NULL ORDER BY e.featured DESC, e.starts_at ASC LIMIT 1`,
     [now()],
   );
   return upcomingReal ? mapEvent(upcomingReal) : null;
@@ -795,31 +1037,92 @@ export async function getRsvp(userId: number, eventId: number): Promise<RsvpStat
   return row?.status ?? null;
 }
 
+export async function getRsvpPass(userId: number, eventId: number) {
+  const sql = await getDb();
+  return sql.one<{ status: RsvpStatus; checkin_token: string | null; checked_in_at: string | null }>(
+    `SELECT status, checkin_token, checked_in_at FROM rsvps WHERE user_id = ? AND event_id = ?`,
+    [userId, eventId],
+  );
+}
+
 export async function listUserRsvps(userId: number): Promise<SavedRsvp[]> {
   const sql = await getDb();
-  const rows = await sql.all<EventRow & { status: RsvpStatus }>(
-    `SELECT e.*, r.status
+  const rows = await sql.all<EventRow & { status: RsvpStatus; checkin_token: string | null; checked_in_at: string | null }>(
+    `SELECT e.*, r.status, r.checkin_token, r.checked_in_at,
+            (SELECT COUNT(*) FROM rsvps going WHERE going.event_id = e.id AND going.status = 'going') AS going_count
      FROM rsvps r JOIN events e ON e.id = r.event_id
      WHERE r.user_id = ? AND e.is_sample = 0
      ORDER BY e.starts_at ASC`,
     [userId],
   );
-  return rows.map((row) => ({ status: row.status, event: mapEvent(row) }));
+  return rows.map((row) => ({
+    status: row.status,
+    event: mapEvent(row),
+    checkinToken: row.checkin_token,
+    checkedInAt: row.checked_in_at ? asIso(row.checked_in_at) || row.checked_in_at : null,
+  }));
+}
+
+async function goingCount(sql: SqlClient, eventId: number) {
+  const row = await sql.one<{ n: number | string }>(`SELECT COUNT(*) AS n FROM rsvps WHERE event_id = ? AND status = 'going'`, [eventId]);
+  return num(row?.n);
+}
+
+async function ensureCheckinToken(sql: SqlClient, userId: number, eventId: number) {
+  const existing = await sql.one<{ checkin_token: string | null }>(
+    `SELECT checkin_token FROM rsvps WHERE user_id = ? AND event_id = ?`,
+    [userId, eventId],
+  );
+  if (existing?.checkin_token) return existing.checkin_token;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const token = `OTI-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
+    try {
+      await sql.run(`UPDATE rsvps SET checkin_token = ? WHERE user_id = ? AND event_id = ? AND checkin_token IS NULL`, [token, userId, eventId]);
+      const saved = await sql.one<{ checkin_token: string | null }>(
+        `SELECT checkin_token FROM rsvps WHERE user_id = ? AND event_id = ?`,
+        [userId, eventId],
+      );
+      if (saved?.checkin_token) return saved.checkin_token;
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
+  }
+  throw new StoreError(500, "Could not create a check-in pass. Try again.");
 }
 
 export async function setRsvp(userId: number, eventId: number, status: RsvpStatus | "none") {
   const sql = await getDb();
-  const event = await sql.one<{ id: number; is_sample: number | string }>(`SELECT id, is_sample FROM events WHERE id = ?`, [eventId]);
-  if (!event || flag(event.is_sample)) throw new StoreError(404, "That event could not be found.");
+  const event = await sql.one<{
+    id: number;
+    is_sample: number | string;
+    published: number | string | null;
+    canceled_at: string | null;
+    capacity: number | string | null;
+  }>(`SELECT id, is_sample, published, canceled_at, capacity FROM events WHERE id = ?`, [eventId]);
+  if (!event || flag(event.is_sample) || (event.published != null && !flag(event.published))) {
+    throw new StoreError(404, "That event could not be found.");
+  }
+  if (event.canceled_at) throw new StoreError(409, "This event was canceled.");
   if (status === "none") {
     await sql.run(`DELETE FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
     return null;
+  }
+  const current = await sql.one<{ status: RsvpStatus }>(`SELECT status FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
+  if (status === "going") {
+    const capacity = optionalInt(event.capacity);
+    if (capacity != null && current?.status !== "going") {
+      const going = await goingCount(sql, eventId);
+      if (going >= capacity) {
+        throw new StoreError(409, "This event is full. Join the waitlist and we will keep your name on file.");
+      }
+    }
   }
   await sql.run(
     `INSERT INTO rsvps (user_id, event_id, status, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(user_id, event_id) DO UPDATE SET status = excluded.status, created_at = excluded.created_at`,
     [userId, eventId, status, now()],
   );
+  if (status === "going") await ensureCheckinToken(sql, userId, eventId);
   return status;
 }
 
@@ -999,6 +1302,15 @@ function eventParams(input: EventInput, slug: string): SqlParam[] {
     input.flyer || DEFAULT_FLYER,
     input.isSample ? 1 : 0,
     input.featured ? 1 : 0,
+    input.published ? 1 : 0,
+    input.capacity,
+    input.admissionType,
+    input.gaPriceCents,
+    input.vipPriceCents,
+    input.gaLabel,
+    input.vipLabel,
+    input.vendorRegistrationOpen ? 1 : 0,
+    input.rules,
   ];
 }
 
@@ -1012,8 +1324,10 @@ export async function listEventAttendees(eventId: number): Promise<AdminAttendee
     email: string;
     status: RsvpStatus;
     created_at: string | Date;
+    checkin_token: string | null;
+    checked_in_at: string | null;
   }>(
-    `SELECT u.id AS user_id, u.name, u.email, r.status, r.created_at
+    `SELECT u.id AS user_id, u.name, u.email, r.status, r.created_at, r.checkin_token, r.checked_in_at
      FROM rsvps r
      JOIN users u ON u.id = r.user_id
      WHERE r.event_id = ?
@@ -1026,24 +1340,41 @@ export async function listEventAttendees(eventId: number): Promise<AdminAttendee
     email: row.email,
     status: row.status,
     rsvpedAt: asIso(row.created_at),
+    checkinToken: row.checkin_token,
+    checkedInAt: row.checked_in_at ? asIso(row.checked_in_at) || String(row.checked_in_at) : null,
   }));
 }
 
 export async function listAdminEvents(): Promise<AdminEvent[]> {
   const sql = await getDb();
-  const rows = await sql.all<EventRow & { going_count: number | string | null; interested_count: number | string | null }>(
+  const rows = await sql.all<
+    EventRow & {
+      going_count: number | string | null;
+      interested_count: number | string | null;
+      waitlist_count: number | string | null;
+      vendor_count: number | string | null;
+      gallery_count: number | string | null;
+      checked_in_count: number | string | null;
+    }
+  >(
     `SELECT e.*,
-            COALESCE(SUM(CASE WHEN r.status = 'going' THEN 1 ELSE 0 END), 0) AS going_count,
-            COALESCE(SUM(CASE WHEN r.status = 'interested' THEN 1 ELSE 0 END), 0) AS interested_count
+            (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id AND r.status = 'going') AS going_count,
+            (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id AND r.status = 'interested') AS interested_count,
+            (SELECT COUNT(*) FROM event_waitlist w WHERE w.event_id = e.id) AS waitlist_count,
+            (SELECT COUNT(*) FROM event_vendor_applications v WHERE v.event_id = e.id) AS vendor_count,
+            (SELECT COUNT(*) FROM event_gallery_images g WHERE g.event_id = e.id) AS gallery_count,
+            (SELECT COUNT(*) FROM rsvps r WHERE r.event_id = e.id AND r.checked_in_at IS NOT NULL) AS checked_in_count
      FROM events e
-     LEFT JOIN rsvps r ON r.event_id = e.id
-     GROUP BY e.id
      ORDER BY e.starts_at ASC`,
   );
   return rows.map((row) => ({
     ...mapEvent(row),
     goingCount: num(row.going_count),
     interestedCount: num(row.interested_count),
+    waitlistCount: num(row.waitlist_count),
+    vendorCount: num(row.vendor_count),
+    galleryCount: num(row.gallery_count),
+    checkedInCount: num(row.checked_in_count),
   }));
 }
 
@@ -1052,8 +1383,10 @@ export async function createEvent(input: EventInput): Promise<AdminEvent> {
   const slug = await uniqueSlug(sql, input.title);
   try {
     const id = await sql.insert(
-      `INSERT INTO events (slug, title, summary, description, starts_at, ends_at, location_name, location_detail, flyer, is_sample, featured)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO events (
+          slug, title, summary, description, starts_at, ends_at, location_name, location_detail, flyer, is_sample, featured,
+          published, capacity, admission_type, ga_price_cents, vip_price_cents, ga_label, vip_label, vendor_registration_open, rules
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       eventParams(input, slug),
     );
     const created = (await listAdminEvents()).find((event) => event.id === id);
@@ -1071,7 +1404,8 @@ export async function updateEvent(id: number, input: EventInput): Promise<AdminE
   if (!existing) throw new StoreError(404, "That event could not be found.");
   await sql.run(
     `UPDATE events
-     SET title = ?, summary = ?, description = ?, starts_at = ?, ends_at = ?, location_name = ?, location_detail = ?, flyer = ?, is_sample = ?, featured = ?
+     SET title = ?, summary = ?, description = ?, starts_at = ?, ends_at = ?, location_name = ?, location_detail = ?, flyer = ?, is_sample = ?, featured = ?,
+         published = ?, capacity = ?, admission_type = ?, ga_price_cents = ?, vip_price_cents = ?, ga_label = ?, vip_label = ?, vendor_registration_open = ?, rules = ?
      WHERE id = ?`,
     [
       input.title,
@@ -1084,6 +1418,15 @@ export async function updateEvent(id: number, input: EventInput): Promise<AdminE
       input.flyer || DEFAULT_FLYER,
       input.isSample ? 1 : 0,
       input.featured ? 1 : 0,
+      input.published ? 1 : 0,
+      input.capacity,
+      input.admissionType,
+      input.gaPriceCents,
+      input.vipPriceCents,
+      input.gaLabel,
+      input.vipLabel,
+      input.vendorRegistrationOpen ? 1 : 0,
+      input.rules,
       id,
     ],
   );
@@ -1097,7 +1440,31 @@ export async function deleteEvent(id: number) {
   const existing = await sql.one<{ id: number }>(`SELECT id FROM events WHERE id = ?`, [id]);
   if (!existing) throw new StoreError(404, "That event could not be found.");
   await sql.run(`DELETE FROM rsvps WHERE event_id = ?`, [id]);
+  await sql.run(`DELETE FROM event_waitlist WHERE event_id = ?`, [id]);
+  await sql.run(`DELETE FROM event_vendor_applications WHERE event_id = ?`, [id]);
+  await sql.run(`DELETE FROM event_gallery_images WHERE event_id = ?`, [id]);
   await sql.run(`DELETE FROM events WHERE id = ?`, [id]);
+}
+
+export async function cancelEvent(id: number, message: string | null) {
+  const sql = await getDb();
+  const existing = await sql.one<{ id: number | string; title: string; canceled_at: string | null }>(
+    `SELECT id, title, canceled_at FROM events WHERE id = ?`,
+    [id],
+  );
+  if (!existing) throw new StoreError(404, "That event could not be found.");
+  await sql.run(`UPDATE events SET canceled_at = ?, cancel_message = ? WHERE id = ?`, [now(), message, id]);
+  const attendees = await sql.all<{ name: string; email: string; status: RsvpStatus }>(
+    `SELECT u.name, u.email, r.status
+     FROM rsvps r JOIN users u ON u.id = r.user_id
+     WHERE r.event_id = ?`,
+    [id],
+  );
+  return {
+    title: existing.title,
+    alreadyCanceled: Boolean(existing.canceled_at),
+    attendees: attendees.map((row) => ({ name: row.name, email: row.email, status: row.status })),
+  };
 }
 
 const DUE_REMINDER_SQL = `
@@ -1270,7 +1637,9 @@ export async function confirmInterestedRsvp(userId: number, eventId: number) {
   const rsvp = await sql.one<{ status: RsvpStatus }>(`SELECT status FROM rsvps WHERE user_id = ? AND event_id = ?`, [userId, eventId]);
   if (!rsvp) throw new StoreError(404, "That RSVP could not be found.");
   if (rsvp.status === "interested") {
-    await sql.run(`UPDATE rsvps SET status = 'going' WHERE user_id = ? AND event_id = ? AND status = 'interested'`, [userId, eventId]);
+    await setRsvp(userId, eventId, "going");
+  } else {
+    await ensureCheckinToken(sql, userId, eventId);
   }
   return {
     status: "going" as const,

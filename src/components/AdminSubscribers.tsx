@@ -48,6 +48,22 @@ export function AdminSubscribers({ initialSubscribers }: { initialSubscribers: E
       <p className="mt-2 text-sm leading-relaxed text-white/65">
         Emails collected from Get Event Notifications. Remove an address if someone asks to be taken off the list.
       </p>
+      <button
+        type="button"
+        className="btn btn-ghost mt-4"
+        onClick={() => {
+          const csv = ["email,created_at", ...subscribers.map((subscriber) => `${subscriber.email},${subscriber.createdAt}`)].join("\n");
+          const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "oti-subscribers.csv";
+          link.click();
+          URL.revokeObjectURL(url);
+        }}
+      >
+        Export CSV
+      </button>
       {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
       {notice ? <p className="mt-3 text-sm text-white/80">{notice}</p> : null}
       {subscribers.length === 0 ? (

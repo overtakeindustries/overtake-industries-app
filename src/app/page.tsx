@@ -7,6 +7,7 @@ import { RsvpControls } from "@/components/RsvpControls";
 import { getRsvp, hasUpcomingPublishedEvent, listProducts, listUpcomingEvents } from "@/lib/db";
 import { eventParts } from "@/lib/format";
 import { getViewer } from "@/lib/identity";
+import { getSiteContent } from "@/lib/records";
 import { HOME_DESCRIPTION, HOME_TITLE, pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -17,11 +18,12 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function HomePage() {
-  const [products, upcomingEvents, hasUpcoming, viewer] = await Promise.all([
+  const [products, upcomingEvents, hasUpcoming, viewer, content] = await Promise.all([
     listProducts(),
     listUpcomingEvents(),
     hasUpcomingPublishedEvent(),
     getViewer(),
+    getSiteContent(),
   ]);
   const featured = products.filter((product) => product.featured);
   const nextEvent = upcomingEvents[0] ?? null;
@@ -44,10 +46,8 @@ export default async function HomePage() {
           <p className="mt-4 text-xs font-extrabold uppercase tracking-[0.22em] text-accent-bright [text-shadow:0_1px_10px_rgba(0,0,0,0.95)]">
             Victorville · Est. May 1, 2025
           </p>
-          <h1 className="mt-2 max-w-xl text-5xl font-extrabold leading-[0.92] tracking-tight md:text-7xl">Fuel the movement.</h1>
-          <p className="mt-4 max-w-xl text-base text-white/80 md:text-lg">
-            Automotive culture. Exclusive experiences. Signature streetwear. Built for those who refuse to blend in.
-          </p>
+          <h1 className="mt-2 max-w-xl text-5xl font-extrabold leading-[0.92] tracking-tight md:text-7xl">{content.heroHeadline}</h1>
+          <p className="mt-4 max-w-xl text-base text-white/80 md:text-lg">{content.heroDescription}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href="/shop" className="btn btn-primary">
               Shop OTI gear
@@ -67,7 +67,7 @@ export default async function HomePage() {
 
       <div className="bg-accent text-white">
         <p className="mx-auto max-w-6xl px-5 py-3 text-center text-xs font-extrabold uppercase tracking-[0.22em] md:text-sm">
-          Pull up · Be seen · Rep your ride
+          {content.announcementBar}
         </p>
       </div>
 
@@ -121,21 +121,11 @@ export default async function HomePage() {
 
       <section className="mx-auto max-w-6xl px-5 py-14" id="about">
         <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">About Overtake Industries</p>
-        <h2 className="mt-2 max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">BUILT IN THE HIGH DESERT.</h2>
+        <h2 className="mt-2 max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">{content.aboutHeadline}</h2>
         <div className="mt-6 max-w-3xl space-y-4 text-sm leading-relaxed text-white/80 md:text-base">
-          <p>
-            Founded on May 1, 2025, in Victorville, California, Overtake Industries is an automotive lifestyle and entertainment brand built on
-            ambition, individuality and a genuine passion for car culture.
-          </p>
-          <p>
-            From exclusive automotive experiences and cinematic media to signature streetwear and performance-inspired products, OTI brings
-            together individuals who share a passion for standing out and pushing boundaries.
-          </p>
-          <p>
-            Our mission is to create a community where enthusiasts can connect, showcase their builds and represent a culture built on respect,
-            creativity and determination.
-          </p>
-          <p>Born in Southern California. Driven by a vision that extends far beyond it.</p>
+          {content.aboutCopy.split(/\n\s*\n/).map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
           <p className="pt-2 font-extrabold uppercase tracking-[0.16em] text-white">
             OVERTAKE INDUSTRIES
             <span className="mt-1 block font-bold normal-case tracking-normal text-white/80">Fuel the movement.</span>

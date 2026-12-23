@@ -9,6 +9,8 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "signup"; nextPat
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [challenge, setChallenge] = useState("");
+  const [code, setCode] = useState("");
   const destination = safeNext(nextPath);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -26,9 +28,13 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "signup"; nextPat
           password: form.get("password"),
         }),
       });
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json()) as { error?: string; twoFactorRequired?: boolean; challenge?: string };
       if (!response.ok) {
         setError(data.error || "Could not continue. Try again.");
+        return;
+      }
+      if (data.twoFactorRequired && data.challenge) {
+        setChallenge(data.challenge);
         return;
       }
       router.push(destination);
@@ -38,6 +44,46 @@ export function AuthForm({ mode, nextPath }: { mode: "login" | "signup"; nextPat
     } finally {
       setPending(false);
     }
+  }
+
+  async function submitCode(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/auth/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challenge, code }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setError(data.error || "Could not verify that code.");
+        return;
+      }
+      router.push(destination);
+      router.refresh();
+    } catch {
+      setError("Could not reach the app. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (challenge) {
+    return (
+      <form onSubmit={submitCode} className="space-y-4">
+        <p className="text-sm text-white/70">Enter the 6-digit authenticator code, or a recovery code, to finish admin login.</p>
+        <label className="block">
+          <span className="field-label">Authenticator or recovery code</span>
+          <input className="field" value={code} onChange={(event) => setCode(event.target.value)} autoComplete="one-time-code" required />
+        </label>
+        {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
+        <button className="btn btn-primary btn-full" type="submit" disabled={pending}>
+          {pending ? "Checking…" : "Verify and log in"}
+        </button>
+      </form>
+    );
   }
 
   return (

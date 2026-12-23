@@ -15,7 +15,7 @@ export default function TermsPage() {
     <LegalPage kicker="Legal" title="Terms of Service" updated="December 22, 2026">
       <LegalSection title="Agreement">
         <p>
-          These Terms of Service govern use of the Overtake Industries LLC shop and events app. By using the app, creating an account, saving a bag, sending an RSVP, or submitting an order request, you agree to these terms and to our{" "}
+          These Terms of Service govern use of the Overtake Industries LLC shop and events app. By using the app, creating an account, saving a bag, sending an RSVP, joining a waitlist, submitting a contact form, or submitting an order request, you agree to these terms and to our{" "}
           <Link href="/privacy" className="font-bold text-white underline">
             Privacy Policy
           </Link>
@@ -53,7 +53,7 @@ export default function TermsPage() {
 
       <LegalSection title="Events and RSVPs">
         <p>
-          Event listings show official OTI meets when they are published. Saving Going or Interested records your response on your account. It does not sell a ticket, reserve a parking spot, or guarantee entry unless we say so for a specific event. If you mark Interested on a published event, we may email one reminder about 3 days before it starts. Use the unsubscribe link in that email to stop reminder emails. Get Event Notifications saves your email so we can send official announcements.
+          Event listings show official OTI meets when they are published. Saving Going or Interested records your response on your account. Going RSVPs receive a digital check-in pass. If an event is full, you may join a waitlist. An RSVP or waitlist entry does not sell a ticket, reserve a parking spot, or guarantee entry unless we say so for a specific event. Paid admission, if offered, will use Shopify or another payment setup when that is enabled. If you mark Interested on a published event, we may email one reminder about 3 days before it starts. Use the unsubscribe link in that email to stop reminder emails. Get Event Notifications saves your email so we can send official announcements. Event attendance is also covered by the Event Terms, Community Guidelines, and Media Release pages.
         </p>
       </LegalSection>
 

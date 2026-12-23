@@ -138,6 +138,14 @@ async function main() {
   const sitemapXml = await sitemap.text();
   assert.match(sitemapXml, /\/shop/);
   assert.match(sitemapXml, /\/events/);
+  assert.match(sitemapXml, /\/contact/);
+  assert.match(sitemapXml, /\/faq/);
+  const contactPage = await fetch(`${base}/contact`);
+  assert.equal(contactPage.status, 200);
+  assert.match(await contactPage.text(), /Customer Support/);
+  const faqPage = await fetch(`${base}/faq`);
+  assert.equal(faqPage.status, 200);
+  assert.match(await faqPage.text(), /Frequently Asked Questions/);
   assert.doesNotMatch(sitemapXml, /sample-victorville-night-meet/);
 
   const robots = await fetch(`${base}/robots.txt`);
@@ -365,6 +373,7 @@ async function main() {
   assert.equal(adminPage.status, 200);
   const adminHtml = await adminPage.text();
   assert.match(adminHtml, /Events manager/);
+  assert.match(adminHtml, /Owner dashboard/);
   assert.match(adminHtml, /Attendees/);
   assert.match(adminHtml, /Subscriber list/);
   assert.match(adminHtml, new RegExp(notifyEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));

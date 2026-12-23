@@ -14,6 +14,7 @@ const links = [
   { href: "/shop", label: "Shop" },
   { href: "/events", label: "Events" },
   { href: "/#about", label: "About" },
+  { href: "/contact", label: "Contact" },
 ];
 
 export function Nav({ cartCount, firstName }: NavProps) {

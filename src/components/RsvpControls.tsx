@@ -34,13 +34,14 @@ export function RsvpControls({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ eventId, status: sending }),
       });
-      const data = (await response.json()) as { error?: string; status?: RsvpStatus | null };
+      const data = (await response.json()) as { error?: string; status?: RsvpStatus | null; waitlist?: boolean };
       if (response.status === 401) {
         router.push(`/login?next=${encodeURIComponent(`/events/${slug}`)}`);
         return;
       }
       if (!response.ok) {
         setError(data.error || "Could not save that RSVP.");
+        if (data.waitlist) router.refresh();
         return;
       }
       setStatus(data.status ?? null);

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { NextResponse } from "next/server";
 import { getViewer } from "./identity";
 
 const DEFAULT_ADMIN_EMAIL = "overtakeindustry@gmail.com";
@@ -22,4 +23,11 @@ export async function getAdminAccess() {
   if (!user) return { status: "anonymous" as const, user: null };
   if (!isAdminEmail(user.email)) return { status: "forbidden" as const, user };
   return { status: "ok" as const, user };
+}
+
+export async function denyAdminApi() {
+  const access = await getAdminAccess();
+  if (access.status === "anonymous") return NextResponse.json({ error: "Log in with an admin account." }, { status: 401 });
+  if (access.status === "forbidden") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+  return null;
 }

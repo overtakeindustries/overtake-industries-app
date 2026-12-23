@@ -51,7 +51,9 @@ curl -fsS -X POST "$APP_BASE_URL/api/cron/event-reminders" \
 
 Add `?dryRun=1` to preview without sending. If `RESEND_API_KEY` is missing, the endpoint returns `configured: false` and does not crash.
 
-Privacy Policy: `/privacy`. Terms of Service: `/terms`. Both are linked in the site footer. Use `/privacy` as the App Store privacy policy URL.
+Support pages: `/privacy`, `/terms`, `/shipping`, `/returns`, `/contact`, `/faq`, `/order-tracking`, `/event-terms`, `/community-guidelines`, and `/media-release`. They are linked in the site footer. Use `/privacy` as the App Store privacy policy URL. Contact form submissions are stored in the database. If `RESEND_API_KEY` is set, the admin inbox also gets an email.
+
+Admin: `/admin` is a tabbed owner dashboard for live counts, events, homepage copy, inquiries, subscribers, customers, optional TOTP 2FA, and JSON backup export.
 
 Create a shopper account to save a bag, RSVPs, and order requests. The bag is saved on the phone before login, then moves onto the account.
 
