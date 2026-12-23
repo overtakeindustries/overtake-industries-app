@@ -164,6 +164,16 @@ async function runFlows() {
     assert.match(homeHtml, /Submit Your Build/);
     assert.doesNotMatch(homeHtml, /googletagmanager|fbevents/);
     assert.match(homeHtml, /Community/);
+    assert.match(homeHtml, /Shop OTI gear/);
+    assert.match(
+      homeHtml,
+      /<a[^>]*href="\/signup"[^>]*data-hero-cta="community"[^>]*>JOIN THE OTI COMMUNITY<\/a>|<a[^>]*data-hero-cta="community"[^>]*href="\/signup"[^>]*>JOIN THE OTI COMMUNITY<\/a>/,
+    );
+    assert.match(
+      homeHtml,
+      /Create your free OTI account, showcase your ride, connect with the community, and stay up to date with upcoming experiences\./,
+    );
+    assert.doesNotMatch(homeHtml, /EXPLORE THE COMMUNITY/);
 
     const community = await fetch(`${app.base}/community`);
     assert.equal(community.status, 200);
@@ -188,6 +198,14 @@ async function runFlows() {
     assert.match(await events.text(), /THE NEXT EXPERIENCE IS LOADING\./);
 
     const member = await signup(app.base, "Night Driver", "night-driver@overtake.test");
+    const signedInHome = await member.fetch("/");
+    assert.equal(signedInHome.status, 200);
+    const signedInHomeHtml = await signedInHome.text();
+    assert.match(
+      signedInHomeHtml,
+      /<a[^>]*href="\/community"[^>]*data-hero-cta="community"[^>]*>EXPLORE THE COMMUNITY<\/a>|<a[^>]*data-hero-cta="community"[^>]*href="\/community"[^>]*>EXPLORE THE COMMUNITY<\/a>/,
+    );
+    assert.doesNotMatch(signedInHomeHtml, /JOIN THE OTI COMMUNITY/);
     const profileGet = await member.fetch("/api/account/profile");
     assert.equal(profileGet.status, 200);
     const profileBody = await profileGet.json();
