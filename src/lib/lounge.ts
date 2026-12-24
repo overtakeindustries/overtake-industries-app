@@ -5,6 +5,7 @@ import { StoreError, getDb } from "./db";
 import { deleteStoredImage, saveStoredImage } from "./image-store";
 import { isAdminEmail } from "./admin-emails";
 import { getPublicMemberId } from "./community";
+import { rejectIfNsfw } from "./nsfw-guard";
 import type {
   CommunityAuthor,
   CommunityComment,
@@ -19,6 +20,7 @@ import type {
   LoungeReply,
   ModerationItem,
   MutedMember,
+  NsfwFilterEvent,
 } from "./types";
 
 const PAGE_SIZE = 12;
@@ -205,6 +207,7 @@ export async function createLoungePost(userId: number, input: { body: string; im
   if ((await recentCount("lounge_posts", "user_id", userId, 10 * 60 * 1000)) >= 8) {
     throw new StoreError(429, "Please wait before publishing another Lounge post.");
   }
+  await rejectIfNsfw(userId, "lounge_post", [input.body]);
   let imageId: number | null = null;
   if (input.imageDataUrl) imageId = await saveStoredImage("lounge", userId, input.imageDataUrl);
   const sql = await getDb();
@@ -244,6 +247,7 @@ export async function createLoungeReply(userId: number, postId: number, body: st
     [postId],
   );
   if (!post || post.deleted_at) throw new StoreError(404, "That post could not be found.");
+  await rejectIfNsfw(userId, "lounge_reply", [body]);
   const id = await sql.insert(`INSERT INTO lounge_replies (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)`, [
     postId,
     userId,
@@ -330,6 +334,7 @@ export async function createComment(
   if ((await recentCount("community_comments", "user_id", userId, 10 * 60 * 1000)) >= 12) {
     throw new StoreError(429, "Please wait before sending another comment.");
   }
+  await rejectIfNsfw(userId, "comment", [body]);
   const targetId = await resolveCommentTarget(kind, target);
   const sql = await getDb();
   const id = await sql.insert(
@@ -513,6 +518,7 @@ export async function sendDirectMessage(userId: number, input: { threadId?: numb
   if ((await recentCount("dm_messages", "sender_id", userId, 10 * 60 * 1000)) >= 30) {
     throw new StoreError(429, "Please wait before sending another message.");
   }
+  await rejectIfNsfw(userId, "dm", [input.body]);
   let otherId: number | null = null;
   let threadId = input.threadId ?? 0;
   if (threadId) {
@@ -800,13 +806,60 @@ export async function listAdminModeration() {
     username: textOrNull(row.username),
     email: row.email,
   }));
-  return { reports: mappedReports, recent, muted };
+  const nsfwRows = await sql.all<{
+    id: number | string;
+    user_id: number | string;
+    surface: NsfwFilterEvent["surface"];
+    snippet: string;
+    match_kind: string;
+    status: NsfwFilterEvent["status"];
+    created_at: string;
+    display_name: string | null;
+    name: string;
+    username: string | null;
+    community_muted: number | string | null;
+    attempt_count: number | string | null;
+  }>(
+    `SELECT e.id, e.user_id, e.surface, e.snippet, e.match_kind, e.status, e.created_at,
+            u.display_name, u.name, u.username, u.community_muted,
+            (SELECT COUNT(*) FROM nsfw_filter_events counted WHERE counted.user_id = e.user_id) AS attempt_count
+     FROM nsfw_filter_events e
+     JOIN users u ON u.id = e.user_id
+     ORDER BY CASE e.status WHEN 'open' THEN 0 ELSE 1 END, e.id DESC
+     LIMIT 80`,
+  );
+  const nsfwFlags: NsfwFilterEvent[] = nsfwRows.map((row) => ({
+    id: num(row.id),
+    userId: num(row.user_id),
+    authorName: textOrNull(row.display_name) || row.name,
+    username: textOrNull(row.username),
+    surface:
+      row.surface === "lounge_reply" || row.surface === "comment" || row.surface === "dm" || row.surface === "profile"
+        ? row.surface
+        : "lounge_post",
+    snippet: row.snippet,
+    matchKind: row.match_kind,
+    status: row.status === "resolved" || row.status === "dismissed" ? row.status : "open",
+    createdAt: asIso(row.created_at) || row.created_at,
+    muted: flag(row.community_muted),
+    attemptCount: num(row.attempt_count, 1),
+  }));
+  return { reports: mappedReports, recent, muted, nsfwFlags };
 }
 
 export async function moderateCommunity(
   actorId: number,
   input: {
-    action: "remove_post" | "remove_reply" | "remove_comment" | "dismiss_report" | "resolve_report" | "mute" | "unmute";
+    action:
+      | "remove_post"
+      | "remove_reply"
+      | "remove_comment"
+      | "dismiss_report"
+      | "resolve_report"
+      | "dismiss_nsfw"
+      | "resolve_nsfw"
+      | "mute"
+      | "unmute";
     id?: number;
     userId?: number;
   },
@@ -827,6 +880,16 @@ export async function moderateCommunity(
     if (!existing) throw new StoreError(404, "That report could not be found.");
     await sql.run(`UPDATE community_reports SET status = ?, resolved_at = ?, resolved_by = ? WHERE id = ?`, [
       input.action === "resolve_report" ? "resolved" : "dismissed",
+      now(),
+      actorId,
+      input.id,
+    ]);
+  } else if (input.action === "dismiss_nsfw" || input.action === "resolve_nsfw") {
+    if (!input.id) throw new StoreError(400, "Choose an automatic NSFW flag.");
+    const existing = await sql.one<{ id: number | string }>(`SELECT id FROM nsfw_filter_events WHERE id = ?`, [input.id]);
+    if (!existing) throw new StoreError(404, "That NSFW flag could not be found.");
+    await sql.run(`UPDATE nsfw_filter_events SET status = ?, resolved_at = ?, resolved_by = ? WHERE id = ?`, [
+      input.action === "resolve_nsfw" ? "resolved" : "dismissed",
       now(),
       actorId,
       input.id,

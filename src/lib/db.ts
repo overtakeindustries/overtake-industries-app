@@ -814,6 +814,20 @@ const PHASE5_TABLES_SQLITE = `
     CREATE INDEX IF NOT EXISTS idx_dm_threads_low ON dm_threads(user_low);
     CREATE INDEX IF NOT EXISTS idx_dm_threads_high ON dm_threads(user_high);
     CREATE INDEX IF NOT EXISTS idx_reports_status ON community_reports(status);
+    CREATE TABLE IF NOT EXISTS nsfw_filter_events (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      surface TEXT NOT NULL,
+      snippet TEXT NOT NULL,
+      match_kind TEXT NOT NULL,
+      match_value TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolved_by INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_nsfw_filter_events_status ON nsfw_filter_events(status);
+    CREATE INDEX IF NOT EXISTS idx_nsfw_filter_events_user ON nsfw_filter_events(user_id);
 `;
 
 const PHASE5_TABLES_POSTGRES = `
@@ -883,6 +897,20 @@ const PHASE5_TABLES_POSTGRES = `
     CREATE INDEX IF NOT EXISTS idx_dm_threads_low ON dm_threads(user_low);
     CREATE INDEX IF NOT EXISTS idx_dm_threads_high ON dm_threads(user_high);
     CREATE INDEX IF NOT EXISTS idx_reports_status ON community_reports(status);
+    CREATE TABLE IF NOT EXISTS nsfw_filter_events (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      surface TEXT NOT NULL,
+      snippet TEXT NOT NULL,
+      match_kind TEXT NOT NULL,
+      match_value TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolved_by INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_nsfw_filter_events_status ON nsfw_filter_events(status);
+    CREATE INDEX IF NOT EXISTS idx_nsfw_filter_events_user ON nsfw_filter_events(user_id);
 `;
 
 const FEATURE_FLAG_SEED: Array<[string, string]> = [

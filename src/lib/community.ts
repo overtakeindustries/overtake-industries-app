@@ -5,6 +5,7 @@ import { asNumber, isUniqueViolation, withTransaction } from "./sql";
 import { StoreError, findAuthUser, getDb } from "./db";
 import { deleteStoredImage, saveStoredImage } from "./image-store";
 import { isUsernameReserved, RESERVED_USERNAME_ERROR } from "./reserved-usernames";
+import { rejectIfNsfw } from "./nsfw-guard";
 import { getStaffRole } from "./staff";
 import type {
   AnalyticsSettings,
@@ -126,6 +127,15 @@ export async function updateUserProfile(
       throw new StoreError(400, RESERVED_USERNAME_ERROR);
     }
   }
+  await rejectIfNsfw(userId, "profile", [
+    input.displayName,
+    input.username,
+    input.bio,
+    input.instagram,
+    input.tiktok,
+    input.youtube,
+    input.website,
+  ]);
   let avatarId = current.avatarImageId;
   if (input.avatarDataUrl) {
     avatarId = await saveStoredImage("avatar", userId, input.avatarDataUrl);
@@ -797,6 +807,7 @@ export async function deleteUserAccount(userId: number, password: string) {
     await tx.run(`DELETE FROM dm_threads WHERE user_low = ? OR user_high = ?`, [userId, userId]);
     await tx.run(`DELETE FROM dm_blocks WHERE blocker_id = ? OR blocked_id = ?`, [userId, userId]);
     await tx.run(`DELETE FROM community_reports WHERE reporter_id = ?`, [userId]);
+    await tx.run(`DELETE FROM nsfw_filter_events WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM admin_totp WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM admin_2fa_challenges WHERE user_id = ?`, [userId]);
     await tx.run(

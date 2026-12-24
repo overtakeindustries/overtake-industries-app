@@ -23,8 +23,11 @@ export default function CommunityGuidelinesPage() {
       <LegalSection title="Lounge, comments, and messages">
         <p>The Community Lounge, garage comments, Build Spotlight comments, and Direct Messages are for real conversation between members. Do not spam, impersonate staff, share someone else’s private information, or use messages to harass another member.</p>
       </LegalSection>
+      <LegalSection title="No NSFW content">
+        <p>Keep posts, replies, comments, Direct Messages, and public profile text free of NSFW, pornographic, or sexually explicit content, including disguised spellings and adult links. OTI automatically blocks that content under these Community Guidelines.</p>
+      </LegalSection>
       <LegalSection title="Enforcement">
-        <p>OTI may refuse entry, remove someone from an event, or limit access to community features when these guidelines are broken. Members can report Lounge posts, replies, comments, and Direct Message threads. Staff can remove content and mute accounts from posting, commenting, or messaging.</p>
+        <p>OTI may refuse entry, remove someone from an event, or limit access to community features when these guidelines are broken. Members can report Lounge posts, replies, comments, and Direct Message threads. Staff can review automatic NSFW flags, remove content, and mute accounts from posting, commenting, or messaging.</p>
       </LegalSection>
     </LegalPage>
   );
