@@ -3,7 +3,7 @@ import "server-only";
 import { asNumber, isUniqueViolation } from "./sql";
 import { StoreError, getDb } from "./db";
 import { deleteStoredImage, saveStoredImage } from "./image-store";
-import { isAdminEmail } from "./admin-emails";
+import { isFounderRecord } from "./founder";
 import { getPublicMemberId } from "./community";
 import { rejectIfNsfw } from "./nsfw-guard";
 import type {
@@ -65,7 +65,7 @@ type AuthorRow = {
 
 function mapRole(row: AuthorRow): CommunityRole | null {
   if (row.deleted_at) return null;
-  if (isAdminEmail(row.email) || row.staff_role === "owner") return "owner";
+  if (isFounderRecord({ email: row.email, staffRole: row.staff_role })) return "owner";
   if (row.staff_role === "admin") return "admin";
   if (row.staff_role === "editor") return "staff";
   return null;
@@ -73,15 +73,17 @@ function mapRole(row: AuthorRow): CommunityRole | null {
 
 function mapAuthor(row: AuthorRow | undefined): CommunityAuthor {
   if (!row || row.deleted_at) {
-    return { displayName: "Deleted member", username: null, profilePublic: false, avatarImageId: null, role: null };
+    return { displayName: "Deleted member", username: null, profilePublic: false, avatarImageId: null, role: null, isFounder: false };
   }
   const profilePublic = flag(row.profile_public) && Boolean(row.username);
+  const role = mapRole(row);
   return {
     displayName: textOrNull(row.display_name) || row.name,
     username: profilePublic ? row.username : null,
     profilePublic,
     avatarImageId: profilePublic && row.avatar_image_id != null ? num(row.avatar_image_id) : null,
-    role: mapRole(row),
+    role,
+    isFounder: role === "owner",
   };
 }
 

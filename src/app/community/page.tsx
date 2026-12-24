@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CommunityLounge } from "@/components/CommunityLounge";
+import { FounderBadge } from "@/components/FounderBadge";
+import { MemberAvatar } from "@/components/MemberAvatar";
 import { SpotlightCard, SubmitBuildCard } from "@/components/SpotlightCard";
 import { listApprovedSpotlights, listPublicGarages } from "@/lib/community";
-import { imagePath } from "@/lib/image-path";
 import { getViewer } from "@/lib/identity";
 import { listLoungePosts } from "@/lib/lounge";
 import { pageMetadata } from "@/lib/seo";
@@ -54,15 +55,14 @@ export default async function CommunityPage() {
             {members.map((member) => (
               <li key={member.username} className="border border-white/10 bg-[#121212] p-4">
                 <div className="flex items-center gap-3">
-                  {member.avatarImageId ? (
-                    <img src={imagePath(member.avatarImageId) ?? ""} alt="" className="h-12 w-12 object-cover" />
-                  ) : (
-                    <div className="h-12 w-12 border border-white/15" />
-                  )}
+                  <MemberAvatar name={member.displayName} imageId={member.avatarImageId} founder={member.isFounder} size="md" />
                   <div>
-                    <Link href={`/community/${member.username}`} className="font-extrabold">
-                      {member.displayName}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/community/${member.username}`} className="font-extrabold">
+                        {member.displayName}
+                      </Link>
+                      {member.isFounder ? <FounderBadge size="compact" /> : null}
+                    </div>
                     <p className="text-sm text-white/55">@{member.username}</p>
                   </div>
                 </div>

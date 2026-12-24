@@ -164,6 +164,124 @@ body {
   border: 1px solid var(--accent-bright);
 }
 
+.founder-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  border-radius: 9999px;
+  border: 1px solid #f0c95a;
+  background: linear-gradient(135deg, rgba(240, 201, 90, 0.18), rgba(11, 12, 16, 0.95));
+  box-shadow: 0 0 10px rgba(240, 201, 90, 0.3);
+  color: #fae08c;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.founder-badge-regular {
+  min-height: 28px;
+  padding: 0.18rem 0.62rem 0.18rem 0.2rem;
+  font-size: 0.72rem;
+}
+
+.founder-badge-compact {
+  min-height: 22px;
+  padding: 0.1rem 0.48rem 0.1rem 0.14rem;
+  font-size: 0.6rem;
+}
+
+.founder-badge-medallion {
+  display: block;
+  flex-shrink: 0;
+}
+
+.member-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: #12141a;
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.member-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.member-avatar-sm {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.68rem;
+}
+
+.member-avatar-md {
+  width: 3rem;
+  height: 3rem;
+  font-size: 0.85rem;
+}
+
+.member-avatar-lg {
+  width: 5rem;
+  height: 5rem;
+  font-size: 1.15rem;
+}
+
+.member-avatar-founder {
+  border: 2px solid #f0c95a;
+  box-shadow: 0 0 0 3px rgba(240, 201, 90, 0.3);
+}
+
+.founder-profile-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.55rem;
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.founder-profile-role {
+  color: #fae08c;
+}
+
+.founder-profile-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  white-space: nowrap;
+}
+
+.founder-profile-sep {
+  color: rgba(255, 255, 255, 0.38);
+}
+
+.founder-profile-est {
+  color: #8eaaff;
+}
+
+@media (max-width: 520px) {
+  .founder-profile-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .founder-profile-sep {
+    display: none;
+  }
+}
+
 textarea.field {
   min-height: 7rem;
 }

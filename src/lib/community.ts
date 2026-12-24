@@ -6,6 +6,7 @@ import { StoreError, findAuthUser, getDb } from "./db";
 import { deleteStoredImage, saveStoredImage } from "./image-store";
 import { isUsernameReserved, RESERVED_USERNAME_ERROR } from "./reserved-usernames";
 import { rejectIfNsfw } from "./nsfw-guard";
+import { isFounderRecord } from "./founder";
 import { getStaffRole } from "./staff";
 import type {
   AnalyticsSettings,
@@ -88,7 +89,26 @@ function mapProfile(row: ProfileRow): UserProfile {
     notifyProducts: row.notify_products == null ? true : flag(row.notify_products),
     acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
     communityMuted: flag(row.community_muted),
+    isFounder: false,
   };
+}
+
+async function staffRolesByUserId(userIds: number[]) {
+  const unique = [...new Set(userIds.filter((id) => id > 0))];
+  const map = new Map<number, string>();
+  if (unique.length === 0) return map;
+  const sql = await getDb();
+  const placeholders = unique.map(() => "?").join(", ");
+  const rows = await sql.all<{ user_id: number | string; role: string }>(
+    `SELECT user_id, role FROM staff_roles WHERE user_id IN (${placeholders})`,
+    unique,
+  );
+  for (const row of rows) map.set(num(row.user_id), row.role);
+  return map;
+}
+
+function founderForProfile(row: Pick<ProfileRow, "id" | "email">, staffRole: string | null | undefined) {
+  return isFounderRecord({ email: row.email, staffRole: staffRole ?? null });
 }
 
 const PROFILE_SELECT = `SELECT id, name, email, username, display_name, bio, avatar_image_id, instagram, tiktok, youtube, website,
@@ -98,7 +118,9 @@ export async function getUserProfile(userId: number): Promise<UserProfile | null
   const sql = await getDb();
   const row = await sql.one<ProfileRow>(`${PROFILE_SELECT} WHERE id = ?`, [userId]);
   if (!row || row.deleted_at) return null;
-  return mapProfile(row);
+  const profile = mapProfile(row);
+  const role = await getStaffRole({ id: profile.id, email: profile.email });
+  return { ...profile, isFounder: role === "owner" };
 }
 
 export async function updateUserProfile(
@@ -412,6 +434,7 @@ export async function listPublicGarages(): Promise<PublicMemberProfile[]> {
     `${PROFILE_SELECT} WHERE deleted_at IS NULL AND COALESCE(profile_public, 0) = 1 AND username IS NOT NULL AND username != '' ORDER BY username ASC`,
   );
   const members: PublicMemberProfile[] = [];
+  const staffRoles = await staffRolesByUserId(rows.map((row) => num(row.id)));
   for (const row of rows) {
     members.push({
       username: row.username as string,
@@ -424,6 +447,7 @@ export async function listPublicGarages(): Promise<PublicMemberProfile[]> {
       website: textOrNull(row.website),
       vehicles: await listGarageVehicles(num(row.id)),
       acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
+      isFounder: founderForProfile(row, staffRoles.get(num(row.id))),
     });
   }
   return members;
@@ -444,6 +468,7 @@ export async function getPublicMember(username: string): Promise<PublicMemberPro
     website: textOrNull(row.website),
     vehicles: await listGarageVehicles(num(row.id)),
     acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
+    isFounder: founderForProfile(row, (await staffRolesByUserId([num(row.id)])).get(num(row.id))),
   };
 }
 
