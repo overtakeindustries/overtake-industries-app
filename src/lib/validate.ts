@@ -1,5 +1,6 @@
 import { isContactCategory } from "./contact";
 import { pacificLocalToIso } from "./format";
+import { detectNsfw, NSFW_BLOCK_ERROR } from "./nsfw-filter";
 import { isUsernameReserved, RESERVED_USERNAME_ERROR, USERNAME_FORMAT_ERROR, type UsernameReserveOptions } from "./reserved-usernames";
 import type { AdmissionType, ContactInput, EventInput } from "./types";
 import type { SiteContent } from "./site-copy";
@@ -18,6 +19,7 @@ export function parseSignup(body: unknown): { ok: true; name: string; email: str
   const email = typeof record.email === "string" ? record.email.trim().toLowerCase() : "";
   const password = typeof record.password === "string" ? record.password : "";
   if (name.length < 2 || name.length > 80) return { ok: false, error: "Enter the name you want on the account." };
+  if (detectNsfw(name).blocked) return { ok: false, error: NSFW_BLOCK_ERROR };
   if (!emailPattern.test(email) || email.length > 120) return { ok: false, error: "Enter a valid email." };
   if (password.length < 8) return { ok: false, error: "Use at least 8 characters for the password." };
   if (password.length > 72) return { ok: false, error: "Use a password of 72 characters or fewer." };
@@ -462,7 +464,16 @@ export function parseCommunityReport(body: unknown):
 export function parseModerationAction(body: unknown):
   | {
       ok: true;
-      action: "remove_post" | "remove_reply" | "remove_comment" | "dismiss_report" | "resolve_report" | "mute" | "unmute";
+      action:
+        | "remove_post"
+        | "remove_reply"
+        | "remove_comment"
+        | "dismiss_report"
+        | "resolve_report"
+        | "dismiss_nsfw"
+        | "resolve_nsfw"
+        | "mute"
+        | "unmute";
       id: number | null;
       userId: number | null;
       query: string | null;
@@ -477,6 +488,8 @@ export function parseModerationAction(body: unknown):
     action !== "remove_comment" &&
     action !== "dismiss_report" &&
     action !== "resolve_report" &&
+    action !== "dismiss_nsfw" &&
+    action !== "resolve_nsfw" &&
     action !== "mute" &&
     action !== "unmute"
   ) {

@@ -19,6 +19,7 @@ export function CommunityLounge({
   const [body, setBody] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
+  const [replyErrors, setReplyErrors] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -51,6 +52,7 @@ export function CommunityLounge({
     const text = (replyDrafts[postId] || "").trim();
     if (!text) return;
     setError("");
+    setReplyErrors((current) => ({ ...current, [postId]: "" }));
     const response = await fetch(`/api/lounge/${postId}/replies`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -58,11 +60,12 @@ export function CommunityLounge({
     });
     const data = (await response.json()) as { reply?: LoungePost["replies"][number]; error?: string };
     if (!response.ok || !data.reply) {
-      setError(data.error || "Could not save that reply.");
+      setReplyErrors((current) => ({ ...current, [postId]: data.error || "Could not save that reply." }));
       return;
     }
     setPosts((current) => current.map((post) => (post.id === postId ? { ...post, replies: [...post.replies, data.reply!] } : post)));
     setReplyDrafts((current) => ({ ...current, [postId]: "" }));
+    setReplyErrors((current) => ({ ...current, [postId]: "" }));
   }
 
   async function removePost(postId: number) {
@@ -108,7 +111,7 @@ export function CommunityLounge({
     <section className="mt-12" id="lounge">
       <h2 className="text-3xl font-extrabold">Community Lounge</h2>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/70">
-        Talk builds, meets, and the scene. Keep it respectful. OTI staff can review reports and remove posts that break the{" "}
+        Talk builds, meets, and the scene. Keep it respectful and free of NSFW content. OTI staff can review reports and remove posts that break the{" "}
         <Link href="/community-guidelines" className="font-bold text-accent-bright">
           Community Guidelines
         </Link>
@@ -217,6 +220,7 @@ export function CommunityLounge({
                       onChange={(event) => setReplyDrafts((current) => ({ ...current, [post.id]: event.target.value }))}
                     />
                   </label>
+                  {replyErrors[post.id] ? <p className="mt-3 text-sm text-danger">{replyErrors[post.id]}</p> : null}
                   <button className="btn btn-ghost mt-3" type="submit">
                     Reply
                   </button>

@@ -136,7 +136,7 @@ async function runMigration() {
   try {
     const store = new Database(path.join(dataDir, "oti.db"));
     const tables = store.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all().map((row) => row.name);
-    for (const name of ["lounge_posts", "lounge_replies", "community_comments", "dm_threads", "dm_messages", "dm_blocks", "community_reports"]) {
+    for (const name of ["lounge_posts", "lounge_replies", "community_comments", "dm_threads", "dm_messages", "dm_blocks", "community_reports", "nsfw_filter_events"]) {
       assert.ok(tables.includes(name), `missing ${name}`);
     }
     const columns = store.prepare(`PRAGMA table_info(users)`).all().map((row) => row.name);

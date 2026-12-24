@@ -2,16 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { communityWhen } from "@/lib/format";
-import type { CommunityReport, ModerationItem, MutedMember } from "@/lib/types";
+import type { CommunityReport, ModerationItem, MutedMember, NsfwFilterEvent } from "@/lib/types";
 
 type Snapshot = {
   reports: CommunityReport[];
   recent: ModerationItem[];
   muted: MutedMember[];
+  nsfwFlags: NsfwFilterEvent[];
+};
+
+const SURFACE_LABEL: Record<NsfwFilterEvent["surface"], string> = {
+  lounge_post: "Lounge post",
+  lounge_reply: "Lounge reply",
+  comment: "Comment",
+  dm: "Direct Message",
+  profile: "Profile",
 };
 
 export function AdminModeration() {
-  const [data, setData] = useState<Snapshot>({ reports: [], recent: [], muted: [] });
+  const [data, setData] = useState<Snapshot>({ reports: [], recent: [], muted: [], nsfwFlags: [] });
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
 
@@ -19,7 +28,7 @@ export function AdminModeration() {
     const response = await fetch("/api/admin/moderation");
     const body = (await response.json()) as Snapshot & { error?: string };
     if (!response.ok) throw new Error(body.error || "Could not load community moderation.");
-    setData({ reports: body.reports ?? [], recent: body.recent ?? [], muted: body.muted ?? [] });
+    setData({ reports: body.reports ?? [], recent: body.recent ?? [], muted: body.muted ?? [], nsfwFlags: body.nsfwFlags ?? [] });
   }
 
   useEffect(() => {
@@ -38,15 +47,55 @@ export function AdminModeration() {
       setError(body.error || "Could not update community moderation.");
       return;
     }
-    setData({ reports: body.reports ?? [], recent: body.recent ?? [], muted: body.muted ?? [] });
+    setData({ reports: body.reports ?? [], recent: body.recent ?? [], muted: body.muted ?? [], nsfwFlags: body.nsfwFlags ?? [] });
   }
 
   return (
     <section className="mt-6 space-y-8">
       <div>
         <h2 className="text-2xl font-extrabold">Community moderation</h2>
-        <p className="mt-2 text-sm text-white/65">Review reports, remove Lounge posts, replies, or comments, and mute accounts from posting, commenting, or messaging.</p>
+        <p className="mt-2 text-sm text-white/65">Review reports, automatic NSFW filter flags, remove Lounge posts, replies, or comments, and mute accounts from posting, commenting, or messaging.</p>
         {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+      </div>
+
+      <div>
+        <h3 className="text-xl font-extrabold">Automatic NSFW flags</h3>
+        <p className="mt-2 text-sm text-white/65">These attempts were blocked before they published. Repeat flags stay listed so staff can mute the account.</p>
+        {data.nsfwFlags.length === 0 ? <p className="mt-3 text-sm text-white/65">No automatic NSFW flags yet.</p> : null}
+        <ul className="mt-4 space-y-3">
+          {data.nsfwFlags.map((flag) => (
+            <li key={flag.id} className="border border-white/10 bg-[#121212] p-4">
+              <p className="text-sm font-bold">
+                {flag.authorName}
+                {flag.username ? ` · @${flag.username}` : ""} · {SURFACE_LABEL[flag.surface]} · {flag.status}
+                {flag.muted ? " · muted" : ""}
+              </p>
+              <p className="mt-1 text-xs uppercase tracking-[0.12em] text-white/45">
+                {flag.matchKind} · {flag.attemptCount} blocked {flag.attemptCount === 1 ? "attempt" : "attempts"} · {communityWhen(flag.createdAt)}
+              </p>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-white/75">{flag.snippet}</p>
+              {flag.status === "open" ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-ghost" onClick={() => act({ action: flag.muted ? "unmute" : "mute", userId: flag.userId })}>
+                    {flag.muted ? "Unmute" : "Mute"}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => act({ action: "resolve_nsfw", id: flag.id })}>
+                    Resolve
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => act({ action: "dismiss_nsfw", id: flag.id })}>
+                    Dismiss
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-ghost" onClick={() => act({ action: flag.muted ? "unmute" : "mute", userId: flag.userId })}>
+                    {flag.muted ? "Unmute" : "Mute"}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div>

@@ -536,6 +536,20 @@ export type MutedMember = {
   email: string;
 };
 
+export type NsfwFilterEvent = {
+  id: number;
+  userId: number;
+  authorName: string;
+  username: string | null;
+  surface: "lounge_post" | "lounge_reply" | "comment" | "dm" | "profile";
+  snippet: string;
+  matchKind: string;
+  status: "open" | "resolved" | "dismissed";
+  createdAt: string;
+  muted: boolean;
+  attemptCount: number;
+};
+
 export type GarageLog = {
   id: number;
   vehicleId: number;
