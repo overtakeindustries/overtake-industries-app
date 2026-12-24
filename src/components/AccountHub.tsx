@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { GarageManager } from "./GarageManager";
 import { LogoutButton } from "./LogoutButton";
+import { MemberAvatar } from "./MemberAvatar";
 import { PhotoPicker } from "./PhotoPicker";
-import { imagePath } from "@/lib/image-path";
 import { eventParts, money, orderDate, paymentLabel } from "@/lib/format";
 import { isUsernameReserved, RESERVED_USERNAME_ERROR, USERNAME_FORMAT_ERROR } from "@/lib/reserved-usernames";
 import { shopProductPath } from "@/lib/shopify-handles";
@@ -93,7 +93,7 @@ export function AccountHub({
       setError(data.error || "Could not save the profile.");
       return;
     }
-    if (data.profile) setProfile(data.profile);
+    if (data.profile) setProfile({ ...data.profile, isFounder: profile.isFounder });
     setNotice("Profile saved.");
   }
 
@@ -120,11 +120,7 @@ export function AccountHub({
           <h2 className="text-2xl font-extrabold">Profile & privacy</h2>
           <p className="mt-2 text-sm text-white/65">Profiles stay private until you opt in. Public profiles appear at /community/username.</p>
           <div className="mt-4 flex items-center gap-4">
-            {profile.avatarImageId ? (
-              <img src={imagePath(profile.avatarImageId) ?? ""} alt="" className="h-20 w-20 object-cover" />
-            ) : (
-              <div className="flex h-20 w-20 items-center justify-center border border-white/15 text-xs uppercase tracking-[0.12em] text-white/45">No photo</div>
-            )}
+            <MemberAvatar name={profile.displayName} imageId={profile.avatarImageId} founder={profile.isFounder} size="lg" />
             <PhotoPicker
               label="Upload profile picture"
               onPicked={async (photos) => {

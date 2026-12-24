@@ -3,8 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AuthorLine, ReportControl, SafeText } from "./CommunityBits";
+import { ReportControl, SafeText } from "./CommunityBits";
+import { FounderBadge } from "./FounderBadge";
+import { MemberAvatar } from "./MemberAvatar";
 import { communityWhen } from "@/lib/format";
+import { isFounderAuthor } from "@/lib/founder";
 import type { DmInboxItem, DmThreadView } from "@/lib/types";
 
 export function DirectMessagesInbox({
@@ -56,11 +59,22 @@ export function DirectMessagesInbox({
             {threads.map((thread) => (
               <li key={thread.threadId}>
                 <Link href={`/messages/${thread.threadId}`} className="flex min-h-12 items-start justify-between gap-3 py-4">
-                  <div>
-                    <p className="font-extrabold">{thread.other.displayName}</p>
-                    {thread.other.username ? <p className="text-sm text-white/55">@{thread.other.username}</p> : null}
-                    <p className="mt-1 line-clamp-2 text-sm text-white/70">{thread.lastBody}</p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.12em] text-white/45">{communityWhen(thread.lastAt)}</p>
+                  <div className="flex items-start gap-3">
+                    <MemberAvatar
+                      name={thread.other.displayName}
+                      imageId={thread.other.avatarImageId}
+                      founder={isFounderAuthor(thread.other)}
+                      size="sm"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-extrabold">{thread.other.displayName}</p>
+                        {isFounderAuthor(thread.other) ? <FounderBadge size="compact" /> : null}
+                      </div>
+                      {thread.other.username ? <p className="text-sm text-white/55">@{thread.other.username}</p> : null}
+                      <p className="mt-1 line-clamp-2 text-sm text-white/70">{thread.lastBody}</p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.12em] text-white/45">{communityWhen(thread.lastAt)}</p>
+                    </div>
                   </div>
                   {thread.unreadCount > 0 ? (
                     <span className="bg-accent px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white">
@@ -133,10 +147,7 @@ export function DirectMessageThread({ initial }: { initial: DmThreadView }) {
       <Link href="/messages" className="text-sm font-bold text-accent-bright">
         Back to inbox
       </Link>
-      <div className="mt-4">
-        <AuthorLine author={thread.other} createdAt={thread.messages[0]?.createdAt || new Date().toISOString()} />
-        <h2 className="sr-only">{title}</h2>
-      </div>
+      <h2 className="sr-only">{title}</h2>
       <ul className="mt-5 space-y-3">
         {thread.messages.map((message) => (
           <li key={message.id} className={`border p-4 ${message.mine ? "border-accent/40 bg-[#121212]" : "border-white/10 bg-[#121212]"}`}>

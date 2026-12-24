@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CommunityComments } from "@/components/CommunityComments";
+import { FounderBadge } from "@/components/FounderBadge";
+import { FounderProfileTitle } from "@/components/FounderProfileTitle";
+import { MemberAvatar } from "@/components/MemberAvatar";
 import { MessageMemberButton } from "@/components/MessageMemberButton";
 import { getPublicMember } from "@/lib/community";
+import { FOUNDER_LOCATION } from "@/lib/founder";
 import { imagePath } from "@/lib/image-path";
 import { getViewer } from "@/lib/identity";
 import { listComments, messagingStateForProfile } from "@/lib/lounge";
@@ -50,10 +54,17 @@ export default async function CommunityMemberPage({ params }: { params: Promise<
     <div className="mx-auto max-w-4xl px-5 py-8">
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Public garage</p>
       <div className="mt-3 flex items-center gap-4">
-        {member.avatarImageId ? <img src={imagePath(member.avatarImageId) ?? ""} alt="" className="h-20 w-20 object-cover" /> : null}
+        <MemberAvatar name={member.displayName} imageId={member.avatarImageId} founder={member.isFounder} size="lg" />
         <div>
-          <h1 className="text-4xl font-extrabold">{member.displayName}</h1>
-          <p className="text-sm text-white/60">@{member.username}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-4xl font-extrabold">{member.displayName}</h1>
+            {member.isFounder ? <FounderBadge size="regular" /> : null}
+          </div>
+          <p className="text-sm text-white/60">
+            @{member.username}
+            {member.isFounder ? ` · ${FOUNDER_LOCATION}` : ""}
+          </p>
+          {member.isFounder ? <FounderProfileTitle /> : null}
         </div>
       </div>
       {member.bio ? <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/75">{member.bio}</p> : null}

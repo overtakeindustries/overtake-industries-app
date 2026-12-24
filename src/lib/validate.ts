@@ -341,6 +341,8 @@ export function parseProfile(body: unknown, options: UsernameReserveOptions = {}
   const tiktok = optionalHandle(textField(record, "tiktok"));
   const youtube = optionalHandle(textField(record, "youtube"));
   const website = optionalWebsite(textField(record, "website"));
+  // Founder status is never accepted from profile updates. Extra keys such as
+  // isFounder, role, or staffRole are ignored and cannot change authorization.
   const avatarDataUrl = textField(record, "avatarDataUrl") || null;
   if (displayName.length < 2 || displayName.length > 80) return { ok: false, error: "Enter a display name." };
   if (!username.ok) return { ok: false, error: username.error };

@@ -2,17 +2,21 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { FounderBadge } from "./FounderBadge";
+import { MemberAvatar } from "./MemberAvatar";
 import { communityWhen } from "@/lib/format";
-import { imagePath } from "@/lib/image-path";
+import { isFounderAuthor } from "@/lib/founder";
 import type { CommunityAuthor } from "@/lib/types";
 
-export function RoleBadge({ role }: { role: CommunityAuthor["role"] }) {
+export function RoleBadge({ role, isFounder }: { role: CommunityAuthor["role"]; isFounder?: boolean }) {
+  if (isFounder || role === "owner") return <FounderBadge size="compact" />;
   if (!role) return null;
-  const label = role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Staff";
+  const label = role === "admin" ? "Admin" : "Staff";
   return <span className="featured-badge">{label}</span>;
 }
 
 export function AuthorLine({ author, createdAt }: { author: CommunityAuthor; createdAt: string }) {
+  const founder = isFounderAuthor(author);
   const name = author.profilePublic && author.username ? (
     <Link href={`/community/${author.username}`} className="font-extrabold hover:text-accent-bright">
       {author.displayName}
@@ -22,10 +26,10 @@ export function AuthorLine({ author, createdAt }: { author: CommunityAuthor; cre
   );
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {author.avatarImageId ? <img src={imagePath(author.avatarImageId) ?? ""} alt="" className="h-8 w-8 object-cover" /> : null}
+      <MemberAvatar name={author.displayName} imageId={author.avatarImageId} founder={founder} size="sm" />
       {name}
       {author.profilePublic && author.username ? <span className="text-sm text-white/55">@{author.username}</span> : null}
-      <RoleBadge role={author.role} />
+      <RoleBadge role={author.role} isFounder={founder} />
       <time className="text-xs uppercase tracking-[0.12em] text-white/45" dateTime={createdAt}>
         {communityWhen(createdAt)}
       </time>

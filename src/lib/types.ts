@@ -417,6 +417,7 @@ export type UserProfile = {
   notifyProducts: boolean;
   acceptsDms: boolean;
   communityMuted: boolean;
+  isFounder: boolean;
 };
 
 export type PublicMemberProfile = {
@@ -430,6 +431,7 @@ export type PublicMemberProfile = {
   website: string | null;
   vehicles: GarageVehicle[];
   acceptsDms: boolean;
+  isFounder: boolean;
 };
 
 export type CommunityRole = "owner" | "admin" | "staff";
@@ -440,6 +442,7 @@ export type CommunityAuthor = {
   profilePublic: boolean;
   avatarImageId: number | null;
   role: CommunityRole | null;
+  isFounder: boolean;
 };
 
 export type LoungeReply = {
