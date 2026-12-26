@@ -913,6 +913,58 @@ const PHASE5_TABLES_POSTGRES = `
     CREATE INDEX IF NOT EXISTS idx_nsfw_filter_events_user ON nsfw_filter_events(user_id);
 `;
 
+const SPONSORSHIP_TABLES_SQLITE = `
+    CREATE TABLE IF NOT EXISTS sponsorship_applications (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT,
+      tier TEXT NOT NULL CHECK (tier IN ('ambassador', 'product', 'event')),
+      instagram TEXT,
+      tiktok TEXT,
+      youtube TEXT,
+      location TEXT NOT NULL,
+      details TEXT NOT NULL,
+      pitch TEXT NOT NULL,
+      conduct_agreed INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'approved', 'declined')),
+      admin_notes TEXT,
+      user_id INTEGER,
+      ip_hash TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sponsorship_status ON sponsorship_applications(status);
+    CREATE INDEX IF NOT EXISTS idx_sponsorship_created ON sponsorship_applications(created_at);
+    CREATE INDEX IF NOT EXISTS idx_sponsorship_email ON sponsorship_applications(email);
+`;
+
+const SPONSORSHIP_TABLES_POSTGRES = `
+    CREATE TABLE IF NOT EXISTS sponsorship_applications (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT,
+      tier TEXT NOT NULL CHECK (tier IN ('ambassador', 'product', 'event')),
+      instagram TEXT,
+      tiktok TEXT,
+      youtube TEXT,
+      location TEXT NOT NULL,
+      details TEXT NOT NULL,
+      pitch TEXT NOT NULL,
+      conduct_agreed INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'approved', 'declined')),
+      admin_notes TEXT,
+      user_id INTEGER,
+      ip_hash TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sponsorship_status ON sponsorship_applications(status);
+    CREATE INDEX IF NOT EXISTS idx_sponsorship_created ON sponsorship_applications(created_at);
+    CREATE INDEX IF NOT EXISTS idx_sponsorship_email ON sponsorship_applications(email);
+`;
+
 const FEATURE_FLAG_SEED: Array<[string, string]> = [
   ["oti_media_bookings", "OTI Media Bookings"],
   ["oti_angels", "OTI Angels"],
@@ -979,6 +1031,7 @@ async function migrate(sql: SqlClient) {
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS accepts_dms INTEGER NOT NULL DEFAULT 1`);
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS community_muted INTEGER NOT NULL DEFAULT 0`);
     await sql.exec(PHASE5_TABLES_POSTGRES);
+    await sql.exec(SPONSORSHIP_TABLES_POSTGRES);
     await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
     await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
     await seedFeatureFlags(sql);
@@ -1025,6 +1078,7 @@ async function migrate(sql: SqlClient) {
   await sqliteAddColumn(sql, "users", "accepts_dms", "INTEGER NOT NULL DEFAULT 1");
   await sqliteAddColumn(sql, "users", "community_muted", "INTEGER NOT NULL DEFAULT 0");
   await sql.exec(PHASE5_TABLES_SQLITE);
+  await sql.exec(SPONSORSHIP_TABLES_SQLITE);
   await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
   await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rsvps_checkin_token ON rsvps(checkin_token)`);
   await seedFeatureFlags(sql);

@@ -10,9 +10,13 @@ import type {
   CheckinPass,
   ContactSubmission,
   GalleryImage,
+  SponsorshipApplication,
+  SponsorshipStatus,
+  SponsorshipTier,
   VendorApplication,
   WaitlistEntry,
 } from "./types";
+import { isSponsorshipStatus, isSponsorshipTier } from "./validate";
 import { isUniqueViolation } from "./sql";
 
 function now() {
@@ -356,7 +360,130 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     subscribers: await count(`SELECT COUNT(*) AS n FROM event_notification_subscribers`),
     inquiries: await count(`SELECT COUNT(*) AS n FROM contact_submissions`),
     vendorApplications: await count(`SELECT COUNT(*) AS n FROM event_vendor_applications`),
+    sponsorshipApplications: await count(`SELECT COUNT(*) AS n FROM sponsorship_applications`),
   };
+}
+
+type SponsorshipRow = {
+  id: number | string;
+  name: string;
+  email: string;
+  phone: string | null;
+  tier: string;
+  instagram: string | null;
+  tiktok: string | null;
+  youtube: string | null;
+  location: string;
+  details: string;
+  pitch: string;
+  conduct_agreed: number | string;
+  status: string;
+  admin_notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+function mapSponsorship(row: SponsorshipRow): SponsorshipApplication {
+  const tier: SponsorshipTier = isSponsorshipTier(row.tier) ? row.tier : "ambassador";
+  const status: SponsorshipStatus = isSponsorshipStatus(row.status) ? row.status : "pending";
+  return {
+    id: num(row.id),
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    tier,
+    instagram: row.instagram,
+    tiktok: row.tiktok,
+    youtube: row.youtube,
+    location: row.location,
+    details: row.details,
+    pitch: row.pitch,
+    conductAgreed: num(row.conduct_agreed) === 1,
+    status,
+    adminNotes: row.admin_notes,
+    createdAt: asIso(row.created_at) || row.created_at,
+    updatedAt: asIso(row.updated_at) || row.updated_at,
+  };
+}
+
+export async function insertSponsorshipApplication(input: {
+  name: string;
+  email: string;
+  phone: string | null;
+  tier: SponsorshipTier;
+  instagram: string | null;
+  tiktok: string | null;
+  youtube: string | null;
+  location: string;
+  details: string;
+  pitch: string;
+  userId: number | null;
+  ipHash: string | null;
+}) {
+  const sql = await getDb();
+  const recent = await sql.one<{ n: number | string }>(
+    `SELECT COUNT(*) AS n FROM sponsorship_applications WHERE email = ? AND created_at > ?`,
+    [input.email, new Date(Date.now() - 30 * 60 * 1000).toISOString()],
+  );
+  if (num(recent?.n) >= 1) throw new StoreError(429, "You already sent a sponsorship application. OTI will follow up by email.");
+  const stamped = now();
+  return sql.insert(
+    `INSERT INTO sponsorship_applications (
+        name, email, phone, tier, instagram, tiktok, youtube, location, details, pitch,
+        conduct_agreed, status, admin_notes, user_id, ip_hash, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', NULL, ?, ?, ?, ?)`,
+    [
+      input.name,
+      input.email,
+      input.phone,
+      input.tier,
+      input.instagram,
+      input.tiktok,
+      input.youtube,
+      input.location,
+      input.details,
+      input.pitch,
+      input.userId,
+      input.ipHash,
+      stamped,
+      stamped,
+    ],
+  );
+}
+
+export async function listSponsorshipApplications(filters?: { status?: string; tier?: string }): Promise<SponsorshipApplication[]> {
+  const sql = await getDb();
+  const clauses: string[] = [];
+  const params: Array<string> = [];
+  if (filters?.status && isSponsorshipStatus(filters.status)) {
+    clauses.push("status = ?");
+    params.push(filters.status);
+  }
+  if (filters?.tier && isSponsorshipTier(filters.tier)) {
+    clauses.push("tier = ?");
+    params.push(filters.tier);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const rows = await sql.all<SponsorshipRow>(
+    `SELECT * FROM sponsorship_applications ${where} ORDER BY created_at DESC, id DESC`,
+    params,
+  );
+  return rows.map(mapSponsorship);
+}
+
+export async function updateSponsorshipApplication(
+  id: number,
+  patch: { status?: SponsorshipStatus | null; adminNotes?: string | null },
+) {
+  const sql = await getDb();
+  const existing = await sql.one<{ id: number | string }>(`SELECT id FROM sponsorship_applications WHERE id = ?`, [id]);
+  if (!existing) throw new StoreError(404, "That sponsorship application could not be found.");
+  if (patch.status) {
+    await sql.run(`UPDATE sponsorship_applications SET status = ?, updated_at = ? WHERE id = ?`, [patch.status, now(), id]);
+  }
+  if (patch.adminNotes !== undefined) {
+    await sql.run(`UPDATE sponsorship_applications SET admin_notes = ?, updated_at = ? WHERE id = ?`, [patch.adminNotes, now(), id]);
+  }
 }
 
 export async function listAdminCustomers(): Promise<AdminCustomer[]> {
@@ -396,6 +523,10 @@ export async function exportBackup() {
   const subscribers = await sql.all(`SELECT id, email, created_at FROM event_notification_subscribers ORDER BY id`);
   const inquiries = await sql.all(`SELECT id, name, email, category, message, created_at, read_at, resolved_at FROM contact_submissions ORDER BY id`);
   const vendors = await sql.all(`SELECT * FROM event_vendor_applications ORDER BY id`);
+  const sponsorships = await sql.all(
+    `SELECT id, name, email, phone, tier, instagram, tiktok, youtube, location, details, pitch, conduct_agreed, status, admin_notes, created_at, updated_at
+     FROM sponsorship_applications ORDER BY id`,
+  );
   const settings = await sql.all(`SELECT key, value FROM site_settings ORDER BY key`);
   const gallery = await sql.all(`SELECT id, event_id, caption, created_at FROM event_gallery_images ORDER BY id`);
   return {
@@ -406,6 +537,7 @@ export async function exportBackup() {
     subscribers,
     inquiries,
     vendorApplications: vendors,
+    sponsorshipApplications: sponsorships,
     siteSettings: settings,
     galleryImages: gallery,
   };

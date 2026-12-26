@@ -823,6 +823,7 @@ export async function deleteUserAccount(userId: number, password: string) {
     await tx.run(`DELETE FROM rsvps WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM event_waitlist WHERE user_id = ?`, [userId]);
     await tx.run(`UPDATE contact_submissions SET user_id = NULL WHERE user_id = ?`, [userId]);
+    await tx.run(`UPDATE sponsorship_applications SET user_id = NULL WHERE user_id = ?`, [userId]);
     await tx.run(`UPDATE back_in_stock_requests SET user_id = NULL WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM staff_roles WHERE user_id = ?`, [userId]);
     await tx.run(`DELETE FROM lounge_replies WHERE user_id = ?`, [userId]);

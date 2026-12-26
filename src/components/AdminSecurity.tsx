@@ -113,7 +113,7 @@ export function AdminSecurity() {
       </div>
       <div className="border border-white/10 bg-[#121212] p-4">
         <h2 className="text-2xl font-extrabold">Backup export</h2>
-        <p className="mt-2 text-sm text-white/65">Download a JSON snapshot of events, RSVPs, waitlists, subscribers, inquiries, vendor applications, and site settings. Password hashes and secrets are excluded.</p>
+        <p className="mt-2 text-sm text-white/65">Download a JSON snapshot of events, RSVPs, waitlists, subscribers, inquiries, vendor applications, sponsorship applications, and site settings. Password hashes and secrets are excluded.</p>
         <a className="btn btn-primary mt-4" href="/api/admin/backup">
           Download backup
         </a>

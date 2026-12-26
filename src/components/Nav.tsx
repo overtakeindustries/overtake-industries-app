@@ -15,6 +15,7 @@ const links = [
   { href: "/shop", label: "Shop" },
   { href: "/events", label: "Events" },
   { href: "/community", label: "Community" },
+  { href: "/sponsorships", label: "Sponsorships" },
   { href: "/#about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];

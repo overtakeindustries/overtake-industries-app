@@ -37,7 +37,7 @@ const items = [
   {
     question: "How do I apply as a vendor or sponsor?",
     answer:
-      "Use Contact Us and choose Vendor Applications, Sponsorships, or Partnerships. If a published event has vendor registration open, you can also apply from that event page.",
+      "Apply on the Sponsorships page for ambassador, product, or event and business partnerships. Vendor applications still go through Contact Us, or from a published event page when vendor registration is open.",
   },
 ];
 
