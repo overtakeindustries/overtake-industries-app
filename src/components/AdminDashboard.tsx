@@ -15,6 +15,7 @@ import { AdminSecurity } from "./AdminSecurity";
 import { AdminSettings } from "./AdminSettings";
 import { AdminSiteContent } from "./AdminSiteContent";
 import { AdminSpotlight } from "./AdminSpotlight";
+import { AdminSponsorships } from "./AdminSponsorships";
 import { AdminStaff } from "./AdminStaff";
 import { AdminSubscribers } from "./AdminSubscribers";
 import { permissionsFor } from "@/lib/staff-permissions";
@@ -28,6 +29,7 @@ const TABS: Array<{ id: string; label: string; permission: StaffPermission }> = 
   { id: "moderation", label: "Moderation", permission: "moderation" },
   { id: "media", label: "Media", permission: "media" },
   { id: "inquiries", label: "Inquiries", permission: "inquiries" },
+  { id: "sponsorships", label: "Sponsorships", permission: "inquiries" },
   { id: "subscribers", label: "Subscribers", permission: "subscribers" },
   { id: "customers", label: "Customers", permission: "customers" },
   { id: "reviews", label: "Reviews", permission: "reviews" },
@@ -89,6 +91,9 @@ export function AdminDashboard({
       </div>
       <div hidden={tab !== "inquiries"}>
         <AdminInquiries />
+      </div>
+      <div hidden={tab !== "sponsorships"}>
+        <AdminSponsorships />
       </div>
       <div hidden={tab !== "subscribers"}>
         <AdminSubscribers initialSubscribers={initialSubscribers} />

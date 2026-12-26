@@ -315,6 +315,30 @@ export type AdminOverview = {
   subscribers: number;
   inquiries: number;
   vendorApplications: number;
+  sponsorshipApplications: number;
+};
+
+export type SponsorshipTier = "ambassador" | "product" | "event";
+
+export type SponsorshipStatus = "pending" | "reviewing" | "approved" | "declined";
+
+export type SponsorshipApplication = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  tier: SponsorshipTier;
+  instagram: string | null;
+  tiktok: string | null;
+  youtube: string | null;
+  location: string;
+  details: string;
+  pitch: string;
+  conductAgreed: boolean;
+  status: SponsorshipStatus;
+  adminNotes: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type CheckinPass = {

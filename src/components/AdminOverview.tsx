@@ -26,6 +26,7 @@ export function AdminOverview() {
         ["Subscribers", overview.subscribers],
         ["Inquiries", overview.inquiries],
         ["Vendor applications", overview.vendorApplications],
+        ["Sponsorship applications", overview.sponsorshipApplications],
       ]
     : [];
 

@@ -22,7 +22,7 @@ export default async function AdminPage() {
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Admin</p>
       <h1 className="text-4xl font-extrabold">Owner dashboard</h1>
       <p className="mt-2 text-sm leading-relaxed text-white/65">
-        Events manager for meets, RSVPs, waitlists, check-in, vendors, galleries, Build Spotlight, and media. Sample listings stay in this admin area and never appear on public pages.
+        Events manager for meets, RSVPs, waitlists, check-in, vendors, galleries, Build Spotlight, sponsorship applications, and media. Sample listings stay in this admin area and never appear on public pages.
       </p>
       <AdminDashboard initialEvents={events} initialSubscribers={subscribers} role={access.role} />
     </div>

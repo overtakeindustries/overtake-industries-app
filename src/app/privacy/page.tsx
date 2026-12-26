@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Information we collect">
-        <p>We collect only what the app needs to run accounts, bags, RSVPs, waitlists, event notifications, contact submissions, vendor applications, order requests, My Garage, Build Spotlight, the Community Lounge, comments, Direct Messages, and moderation reports.</p>
+        <p>We collect only what the app needs to run accounts, bags, RSVPs, waitlists, event notifications, contact submissions, vendor applications, sponsorship applications, order requests, My Garage, Build Spotlight, the Community Lounge, comments, Direct Messages, and moderation reports.</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <strong className="text-white">Accounts.</strong> Name, email address, and a password hash. We do not store the plain password. You can add a display name, username, bio, social links, profile photo, and notification preferences. Profiles stay private until you make them public.
@@ -45,6 +45,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="text-white">Vendor applications.</strong> Name, email, business name, optional phone, and booth details when you apply for an event.
+          </li>
+          <li>
+            <strong className="text-white">Sponsorship applications.</strong> Name, email, optional phone, tier, social handles, city or location, vehicle or business details, pitch, and code-of-conduct confirmation when you apply on the Sponsorships page.
           </li>
           <li>
             <strong className="text-white">Order requests.</strong> Name, email, optional phone number, shipping address, and the items in the bag. This app does not collect card numbers or charge a card.
@@ -72,7 +75,7 @@ export default function PrivacyPage() {
           <li>Save RSVPs, waitlist entries, and digital check-in passes</li>
           <li>Send one pre-event reminder email when you RSVP Interested, and honor unsubscribe requests</li>
           <li>Save event notification emails and send official announcements</li>
-          <li>Save contact submissions and vendor applications so the owner can reply</li>
+          <li>Save contact submissions, vendor applications, and sponsorship applications so the owner can reply</li>
           <li>Save order requests and show your order history</li>
           <li>Let admin accounts manage events, inquiries, and notification subscribers</li>
           <li>Respond if you email us about your data</li>

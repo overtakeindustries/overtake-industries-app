@@ -711,6 +711,114 @@ export function parseFeatureFlag(body: unknown): { ok: true; key: string; enable
   return { ok: true, key, enabled: asBool(record.enabled) };
 }
 
+const SPONSORSHIP_TIERS = ["ambassador", "product", "event"] as const;
+const SPONSORSHIP_STATUSES = ["pending", "reviewing", "approved", "declined"] as const;
+
+function parseSocialHandle(value: string) {
+  const cleaned = value.replace(/^@/, "").trim();
+  if (!cleaned) return { ok: true as const, value: null };
+  if (!/^[A-Za-z0-9._-]{1,40}$/.test(cleaned)) return { ok: false as const };
+  return { ok: true as const, value: cleaned };
+}
+
+export function isSponsorshipTier(value: string): value is (typeof SPONSORSHIP_TIERS)[number] {
+  return SPONSORSHIP_TIERS.includes(value as (typeof SPONSORSHIP_TIERS)[number]);
+}
+
+export function isSponsorshipStatus(value: string): value is (typeof SPONSORSHIP_STATUSES)[number] {
+  return SPONSORSHIP_STATUSES.includes(value as (typeof SPONSORSHIP_STATUSES)[number]);
+}
+
+export function parseSponsorshipApplication(body: unknown):
+  | {
+      ok: true;
+      name: string;
+      email: string;
+      phone: string | null;
+      tier: (typeof SPONSORSHIP_TIERS)[number];
+      instagram: string | null;
+      tiktok: string | null;
+      youtube: string | null;
+      location: string;
+      details: string;
+      pitch: string;
+      conductAgreed: true;
+      honeypot: string;
+    }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Fill out the sponsorship application." };
+  const name = textField(record, "name");
+  const email = textField(record, "email").toLowerCase();
+  const phone = textField(record, "phone");
+  const tier = textField(record, "tier");
+  const instagram = parseSocialHandle(textField(record, "instagram"));
+  const tiktok = parseSocialHandle(textField(record, "tiktok"));
+  const youtube = parseSocialHandle(textField(record, "youtube"));
+  const location = textField(record, "location");
+  const details = textField(record, "details");
+  const pitch = textField(record, "pitch");
+  const honeypot = textField(record, "company");
+  if (name.length < 2 || name.length > 80) return { ok: false, error: "Enter your full name." };
+  if (detectNsfw(name).blocked) return { ok: false, error: NSFW_BLOCK_ERROR };
+  if (!emailPattern.test(email) || email.length > 120) return { ok: false, error: "Enter a valid email." };
+  if (phone) {
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 7 || digits.length > 15) return { ok: false, error: "Enter a phone number, or leave it blank." };
+  }
+  if (!isSponsorshipTier(tier)) return { ok: false, error: "Choose the tier you are applying for." };
+  if (!instagram.ok) return { ok: false, error: "Enter a valid Instagram handle, or leave it blank." };
+  if (!tiktok.ok) return { ok: false, error: "Enter a valid TikTok handle, or leave it blank." };
+  if (!youtube.ok) return { ok: false, error: "Enter a valid YouTube handle, or leave it blank." };
+  if (!instagram.value && !tiktok.value && !youtube.value) {
+    return { ok: false, error: "Enter at least one Instagram, TikTok, or YouTube handle." };
+  }
+  if (location.length < 2 || location.length > 120) return { ok: false, error: "Enter your city or location." };
+  if (details.length < 10 || details.length > 2000) return { ok: false, error: "Describe the vehicle build or business." };
+  if (pitch.length < 20 || pitch.length > 4000) return { ok: false, error: "Tell us why you want to rep OTI and what you can deliver." };
+  if (detectNsfw(`${location}\n${details}\n${pitch}`).blocked) return { ok: false, error: NSFW_BLOCK_ERROR };
+  if (!asBool(record.conductAgreed)) {
+    return { ok: false, error: "Confirm the OTI code of conduct before submitting." };
+  }
+  return {
+    ok: true,
+    name,
+    email,
+    phone: phone || null,
+    tier,
+    instagram: instagram.value,
+    tiktok: tiktok.value,
+    youtube: youtube.value,
+    location,
+    details,
+    pitch,
+    conductAgreed: true,
+    honeypot,
+  };
+}
+
+export function parseSponsorshipReview(body: unknown):
+  | { ok: true; status: (typeof SPONSORSHIP_STATUSES)[number] | null; adminNotes: string | null | undefined }
+  | { ok: false; error: string } {
+  const record = asRecord(body);
+  if (!record) return { ok: false, error: "Update the application status or notes." };
+  const statusText = textField(record, "status");
+  const hasNotes = Object.prototype.hasOwnProperty.call(record, "adminNotes");
+  const adminNotes = hasNotes ? textField(record, "adminNotes") || null : undefined;
+  if (statusText && !isSponsorshipStatus(statusText)) {
+    return { ok: false, error: "Choose pending, reviewing, approved, or declined." };
+  }
+  if (!statusText && adminNotes === undefined) {
+    return { ok: false, error: "Update the application status or notes." };
+  }
+  if (adminNotes && adminNotes.length > 2000) return { ok: false, error: "Keep internal notes under 2,000 characters." };
+  return {
+    ok: true,
+    status: statusText ? (statusText as (typeof SPONSORSHIP_STATUSES)[number]) : null,
+    adminNotes,
+  };
+}
+
 export function parseRsvp(body: unknown): { ok: true; eventId: number; status: "going" | "interested" | "none" } | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "Choose Going or Interested." };
   const record = body as Record<string, unknown>;

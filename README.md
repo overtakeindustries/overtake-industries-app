@@ -56,7 +56,9 @@ Add `?dryRun=1` to preview without sending. If `RESEND_API_KEY` is missing, the 
 
 Support pages: `/privacy`, `/terms`, `/shipping`, `/returns`, `/contact`, `/faq`, `/order-tracking`, `/event-terms`, `/community-guidelines`, and `/media-release`. They are linked in the site footer. Use `/privacy` as the App Store privacy policy URL. Contact form submissions are stored in the database. If `RESEND_API_KEY` is set, the admin inbox also gets an email.
 
-Admin: `/admin` is a tabbed owner dashboard for live counts, events, homepage copy, Build Spotlight moderation, media, inquiries, subscribers, customers, staff roles, optional analytics, future-division flags, optional TOTP 2FA, and JSON backup export.
+Sponsorships: `/sponsorships` explains the Brand Ambassador, Product Sponsorship, and Event / Business Sponsor tiers and collects applications. `/admin` has a Sponsorships tab for status and internal notes.
+
+Admin: `/admin` is a tabbed owner dashboard for live counts, events, homepage copy, Build Spotlight moderation, media, inquiries, sponsorship applications, subscribers, customers, staff roles, optional analytics, future-division flags, optional TOTP 2FA, and JSON backup export.
 
 Community: `/community` lists approved Build Spotlight features, public member garages, and the Community Lounge. Signed-in members can post, reply, comment on public garages and published Spotlight features, and send Direct Messages from `/messages`. `/admin` includes Community Moderation for reports, removals, and mutes. `/spotlight` and the homepage show approved builds, or a Submit Your Build card when none are published. `/media` stays off the top nav until real media is published.
 
