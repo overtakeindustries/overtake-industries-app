@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { DirectMessageThread } from "@/components/DirectMessages";
-import { FounderBadge } from "@/components/FounderBadge";
 import { MemberAvatar } from "@/components/MemberAvatar";
+import { MemberEmblem } from "@/components/MemberEmblem";
 import { getViewer } from "@/lib/identity";
 import { getThread } from "@/lib/lounge";
 import { pageMetadata } from "@/lib/seo";
@@ -30,15 +30,20 @@ export default async function MessageThreadPage({ params }: { params: Promise<{ 
             name={thread.other.displayName}
             imageId={thread.other.avatarImageId}
             founder={thread.other.isFounder}
+            affiliationBadge={thread.other.affiliationBadge}
+            role={thread.other.role}
             size="md"
           />
           <div className="min-w-0">
             <h1 className="text-3xl font-extrabold sm:text-4xl">{thread.other.displayName}</h1>
-            {thread.other.isFounder ? (
-              <div className="mt-1">
-                <FounderBadge size="compact" />
-              </div>
-            ) : null}
+            <div className="mt-1">
+              <MemberEmblem
+                isFounder={thread.other.isFounder}
+                role={thread.other.role}
+                affiliationBadge={thread.other.affiliationBadge}
+                size="compact"
+              />
+            </div>
           </div>
         </div>
         <DirectMessageThread initial={thread} />

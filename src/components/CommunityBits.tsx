@@ -2,17 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FounderBadge } from "./FounderBadge";
 import { MemberAvatar } from "./MemberAvatar";
+import { MemberEmblem } from "./MemberEmblem";
 import { communityWhen } from "@/lib/format";
 import { isFounderAuthor } from "@/lib/founder";
 import type { CommunityAuthor } from "@/lib/types";
 
-export function RoleBadge({ role, isFounder }: { role: CommunityAuthor["role"]; isFounder?: boolean }) {
-  if (isFounder || role === "owner") return <FounderBadge size="compact" />;
-  if (!role) return null;
-  const label = role === "admin" ? "Admin" : "Staff";
-  return <span className="featured-badge">{label}</span>;
+export function RoleBadge({
+  role,
+  isFounder,
+  affiliationBadge,
+}: {
+  role: CommunityAuthor["role"];
+  isFounder?: boolean;
+  affiliationBadge?: CommunityAuthor["affiliationBadge"];
+}) {
+  return <MemberEmblem isFounder={isFounder} role={role} affiliationBadge={affiliationBadge} size="compact" />;
 }
 
 export function AuthorLine({ author, createdAt }: { author: CommunityAuthor; createdAt: string }) {
@@ -26,10 +31,17 @@ export function AuthorLine({ author, createdAt }: { author: CommunityAuthor; cre
   );
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <MemberAvatar name={author.displayName} imageId={author.avatarImageId} founder={founder} size="sm" />
+      <MemberAvatar
+        name={author.displayName}
+        imageId={author.avatarImageId}
+        founder={founder}
+        affiliationBadge={author.affiliationBadge}
+        role={author.role}
+        size="sm"
+      />
       {name}
       {author.profilePublic && author.username ? <span className="text-sm text-white/55">@{author.username}</span> : null}
-      <RoleBadge role={author.role} isFounder={founder} />
+      <RoleBadge role={author.role} isFounder={founder} affiliationBadge={author.affiliationBadge} />
       <time className="text-xs uppercase tracking-[0.12em] text-white/45" dateTime={createdAt}>
         {communityWhen(createdAt)}
       </time>

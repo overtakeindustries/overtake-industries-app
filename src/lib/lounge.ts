@@ -4,6 +4,7 @@ import { asNumber, isUniqueViolation } from "./sql";
 import { StoreError, getDb } from "./db";
 import { deleteStoredImage, saveStoredImage } from "./image-store";
 import { isFounderRecord } from "./founder";
+import { normalizeAffiliationBadge } from "./affiliation";
 import { getPublicMemberId } from "./community";
 import { rejectIfNsfw } from "./nsfw-guard";
 import type {
@@ -59,6 +60,7 @@ type AuthorRow = {
   display_name: string | null;
   avatar_image_id: number | string | null;
   profile_public: number | string | null;
+  affiliation_badge: string | null;
   deleted_at: string | null;
   staff_role: string | null;
 };
@@ -73,7 +75,15 @@ function mapRole(row: AuthorRow): CommunityRole | null {
 
 function mapAuthor(row: AuthorRow | undefined): CommunityAuthor {
   if (!row || row.deleted_at) {
-    return { displayName: "Deleted member", username: null, profilePublic: false, avatarImageId: null, role: null, isFounder: false };
+    return {
+      displayName: "Deleted member",
+      username: null,
+      profilePublic: false,
+      avatarImageId: null,
+      role: null,
+      isFounder: false,
+      affiliationBadge: null,
+    };
   }
   const profilePublic = flag(row.profile_public) && Boolean(row.username);
   const role = mapRole(row);
@@ -84,11 +94,12 @@ function mapAuthor(row: AuthorRow | undefined): CommunityAuthor {
     avatarImageId: profilePublic && row.avatar_image_id != null ? num(row.avatar_image_id) : null,
     role,
     isFounder: role === "owner",
+    affiliationBadge: normalizeAffiliationBadge(row.affiliation_badge),
   };
 }
 
 const AUTHOR_SELECT = `
-  SELECT u.id, u.name, u.email, u.username, u.display_name, u.avatar_image_id, u.profile_public, u.deleted_at, s.role AS staff_role
+  SELECT u.id, u.name, u.email, u.username, u.display_name, u.avatar_image_id, u.profile_public, u.affiliation_badge, u.deleted_at, s.role AS staff_role
   FROM users u
   LEFT JOIN staff_roles s ON s.user_id = u.id
 `;

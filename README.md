@@ -62,6 +62,8 @@ Admin: `/admin` is a tabbed owner dashboard for live counts, events, homepage co
 
 Community: `/community` lists approved Build Spotlight features, public member garages, and the Community Lounge. Signed-in members can post, reply, comment on public garages and published Spotlight features, and send Direct Messages from `/messages`. `/admin` includes Community Moderation for reports, removals, and mutes. `/spotlight` and the homepage show approved builds, or a Submit Your Build card when none are published. `/media` stays off the top nav until real media is published.
 
+The owner account keeps the 1-of-1 Founder gold badge and gold avatar ring. Admins can assign official OTI affiliation badges from `/admin` Customers, or grant one while reviewing a Sponsorships application. Affiliation badges use a royal blue avatar ring and never replace Founder. Members cannot set their own affiliation badge.
+
 Create a shopper account to save a bag, RSVPs, and order requests. The bag is saved on the phone before login, then moves onto the account.
 
 To wipe the local SQLite file, orders, accounts, and start over:

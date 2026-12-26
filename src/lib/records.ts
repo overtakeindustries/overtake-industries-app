@@ -18,6 +18,9 @@ import type {
 } from "./types";
 import { isSponsorshipStatus, isSponsorshipTier } from "./validate";
 import { isUniqueViolation } from "./sql";
+import { defaultAffiliationForSponsorshipTier, normalizeAffiliationBadge } from "./affiliation";
+import { findMemberForSponsorship } from "./affiliation-store";
+import { isFounderRecord } from "./founder";
 
 function now() {
   return new Date().toISOString();
@@ -381,6 +384,7 @@ type SponsorshipRow = {
   admin_notes: string | null;
   created_at: string;
   updated_at: string;
+  user_id: number | string | null;
 };
 
 function mapSponsorship(row: SponsorshipRow): SponsorshipApplication {
@@ -403,6 +407,8 @@ function mapSponsorship(row: SponsorshipRow): SponsorshipApplication {
     adminNotes: row.admin_notes,
     createdAt: asIso(row.created_at) || row.created_at,
     updatedAt: asIso(row.updated_at) || row.updated_at,
+    matchedMember: null,
+    defaultAffiliationBadge: defaultAffiliationForSponsorshipTier(tier),
   };
 }
 
@@ -468,7 +474,17 @@ export async function listSponsorshipApplications(filters?: { status?: string; t
     `SELECT * FROM sponsorship_applications ${where} ORDER BY created_at DESC, id DESC`,
     params,
   );
-  return rows.map(mapSponsorship);
+  const applications: SponsorshipApplication[] = [];
+  for (const row of rows) {
+    const application = mapSponsorship(row);
+    application.matchedMember = await findMemberForSponsorship({
+      userId: row.user_id == null ? null : num(row.user_id),
+      email: row.email,
+      handles: [row.instagram, row.tiktok, row.youtube],
+    });
+    applications.push(application);
+  }
+  return applications;
 }
 
 export async function updateSponsorshipApplication(
@@ -492,23 +508,32 @@ export async function listAdminCustomers(): Promise<AdminCustomer[]> {
     id: number | string;
     name: string;
     email: string;
+    username: string | null;
+    display_name: string | null;
+    affiliation_badge: string | null;
+    staff_role: string | null;
     created_at: string;
     rsvp_count: number | string | null;
     order_count: number | string | null;
   }>(
-    `SELECT u.id, u.name, u.email, u.created_at,
+    `SELECT u.id, u.name, u.email, u.username, u.display_name, u.affiliation_badge, u.created_at, s.role AS staff_role,
             (SELECT COUNT(*) FROM rsvps r WHERE r.user_id = u.id) AS rsvp_count,
             (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS order_count
      FROM users u
+     LEFT JOIN staff_roles s ON s.user_id = u.id
      ORDER BY u.created_at DESC, u.id DESC`,
   );
   return rows.map((row) => ({
     id: num(row.id),
     name: row.name,
     email: row.email,
+    username: row.username?.trim() || null,
+    displayName: row.display_name?.trim() || row.name,
     createdAt: asIso(row.created_at) || row.created_at,
     rsvpCount: num(row.rsvp_count),
     orderCount: num(row.order_count),
+    isFounder: isFounderRecord({ email: row.email, staffRole: row.staff_role }),
+    affiliationBadge: normalizeAffiliationBadge(row.affiliation_badge),
   }));
 }
 

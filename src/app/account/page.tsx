@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AccountHub } from "@/components/AccountHub";
-import { FounderBadge } from "@/components/FounderBadge";
+import { MemberEmblem } from "@/components/MemberEmblem";
 import { getAdminAccess } from "@/lib/admin";
 import { listWishlist } from "@/lib/commerce";
 import { getUserProfile, listGarageVehicles } from "@/lib/community";
@@ -33,7 +33,7 @@ export default async function AccountPage() {
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Account</p>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-4xl font-extrabold">{profile.displayName}</h1>
-        {profile.isFounder ? <FounderBadge size="regular" /> : null}
+        <MemberEmblem isFounder={profile.isFounder} affiliationBadge={profile.affiliationBadge} size="regular" />
       </div>
       <p className="mt-1 text-sm text-white/60">{user.email}</p>
       <AccountHub

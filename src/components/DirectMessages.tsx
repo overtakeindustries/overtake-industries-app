@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReportControl, SafeText } from "./CommunityBits";
-import { FounderBadge } from "./FounderBadge";
 import { MemberAvatar } from "./MemberAvatar";
+import { MemberEmblem } from "./MemberEmblem";
 import { communityWhen } from "@/lib/format";
 import { isFounderAuthor } from "@/lib/founder";
 import type { DmInboxItem, DmThreadView } from "@/lib/types";
@@ -64,12 +64,19 @@ export function DirectMessagesInbox({
                       name={thread.other.displayName}
                       imageId={thread.other.avatarImageId}
                       founder={isFounderAuthor(thread.other)}
+                      affiliationBadge={thread.other.affiliationBadge}
+                      role={thread.other.role}
                       size="sm"
                     />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-extrabold">{thread.other.displayName}</p>
-                        {isFounderAuthor(thread.other) ? <FounderBadge size="compact" /> : null}
+                        <MemberEmblem
+                          isFounder={isFounderAuthor(thread.other)}
+                          role={thread.other.role}
+                          affiliationBadge={thread.other.affiliationBadge}
+                          size="compact"
+                        />
                       </div>
                       {thread.other.username ? <p className="text-sm text-white/55">@{thread.other.username}</p> : null}
                       <p className="mt-1 line-clamp-2 text-sm text-white/70">{thread.lastBody}</p>

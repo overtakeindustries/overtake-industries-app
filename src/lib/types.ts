@@ -302,9 +302,22 @@ export type AdminCustomer = {
   id: number;
   name: string;
   email: string;
+  username: string | null;
+  displayName: string;
   createdAt: string;
   rsvpCount: number;
   orderCount: number;
+  isFounder: boolean;
+  affiliationBadge: AffiliationBadge | null;
+};
+
+export type MatchedSponsorshipMember = {
+  id: number;
+  email: string;
+  username: string | null;
+  displayName: string;
+  isFounder: boolean;
+  affiliationBadge: AffiliationBadge | null;
 };
 
 export type AdminOverview = {
@@ -339,6 +352,8 @@ export type SponsorshipApplication = {
   adminNotes: string | null;
   createdAt: string;
   updatedAt: string;
+  matchedMember: MatchedSponsorshipMember | null;
+  defaultAffiliationBadge: AffiliationBadge;
 };
 
 export type CheckinPass = {
@@ -405,6 +420,8 @@ export type PaymentSnapshot = {
   note: string;
 };
 
+export type AffiliationBadge = "angel" | "ambassador" | "sponsored" | "partner" | "media" | "crew" | "staff";
+
 export type StaffRole = "owner" | "admin" | "editor";
 
 export type StaffPermission =
@@ -442,6 +459,7 @@ export type UserProfile = {
   acceptsDms: boolean;
   communityMuted: boolean;
   isFounder: boolean;
+  affiliationBadge: AffiliationBadge | null;
 };
 
 export type PublicMemberProfile = {
@@ -456,6 +474,7 @@ export type PublicMemberProfile = {
   vehicles: GarageVehicle[];
   acceptsDms: boolean;
   isFounder: boolean;
+  affiliationBadge: AffiliationBadge | null;
 };
 
 export type CommunityRole = "owner" | "admin" | "staff";
@@ -467,6 +486,7 @@ export type CommunityAuthor = {
   avatarImageId: number | null;
   role: CommunityRole | null;
   isFounder: boolean;
+  affiliationBadge: AffiliationBadge | null;
 };
 
 export type LoungeReply = {
@@ -625,6 +645,7 @@ export type BuildSubmission = {
   photoIds: number[];
   createdAt: string;
   updatedAt: string;
+  author: CommunityAuthor | null;
 };
 
 export type MediaItem = {

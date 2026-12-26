@@ -7,6 +7,7 @@ export function FounderBadge({ size = "compact" }: { size?: FounderBadgeSize }) 
   const presentation = founderBadgePresentation(size);
   const gradientId = useId().replace(/:/g, "");
   const medallion = size === "regular" ? 22 : 16;
+  const wingsHeight = size === "regular" ? 14 : 12;
 
   return (
     <span className={presentation.className} title={presentation.title} aria-label={presentation.ariaLabel}>
@@ -34,6 +35,13 @@ export function FounderBadge({ size = "compact" }: { size?: FounderBadgeSize }) 
           OTI
         </text>
       </svg>
+      <img
+        className="oti-badge-wings"
+        src="/brand/oti-founder-wings-gold.png"
+        alt=""
+        height={wingsHeight}
+        width={Math.round(wingsHeight * (882 / 322))}
+      />
       <span>{presentation.label}</span>
     </span>
   );
