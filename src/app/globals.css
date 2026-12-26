@@ -193,9 +193,89 @@ body {
   font-size: 0.6rem;
 }
 
-.founder-badge-medallion {
+.founder-badge-medallion,
+.oti-badge-medallion {
   display: block;
   flex-shrink: 0;
+}
+
+.oti-badge-wings {
+  display: block;
+  height: 12px;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.founder-badge-regular .oti-badge-wings,
+.oti-badge-regular .oti-badge-wings {
+  height: 14px;
+}
+
+.oti-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  border-radius: 9999px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.oti-badge-regular {
+  min-height: 28px;
+  padding: 0.18rem 0.62rem 0.18rem 0.2rem;
+  font-size: 0.72rem;
+}
+
+.oti-badge-compact {
+  min-height: 22px;
+  padding: 0.1rem 0.48rem 0.1rem 0.14rem;
+  font-size: 0.6rem;
+}
+
+.oti-badge-angel {
+  border: 1px solid #93c5fd;
+  background: linear-gradient(135deg, #2563eb, rgba(11, 12, 16, 0.95));
+  color: #e2e8f0;
+}
+
+.oti-badge-ambassador {
+  border: 1px solid #3b82f6;
+  background: linear-gradient(135deg, #1e40af, rgba(11, 12, 16, 0.95));
+  color: #bfdbfe;
+}
+
+.oti-badge-sponsored {
+  border: 1px solid #60a5fa;
+  background: linear-gradient(135deg, #2563eb, rgba(11, 12, 16, 0.95));
+  color: #ffffff;
+}
+
+.oti-badge-partner {
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(135deg, #2563eb, rgba(11, 12, 16, 0.95));
+  color: #f8fafc;
+}
+
+.oti-badge-media {
+  border: 1px solid #38bdf8;
+  background: linear-gradient(135deg, #1d4ed8, rgba(11, 12, 16, 0.95));
+  color: #bae6fd;
+}
+
+.oti-badge-crew {
+  border: 1px solid #3b82f6;
+  background: linear-gradient(135deg, #1e3a8a, rgba(11, 12, 16, 0.95));
+  color: #dbeafe;
+}
+
+.oti-badge-staff {
+  border: 1px solid #64748b;
+  background: linear-gradient(135deg, #2563eb, rgba(11, 12, 16, 0.95));
+  color: #e2e8f0;
 }
 
 .member-avatar {
@@ -238,6 +318,22 @@ body {
 .member-avatar-founder {
   border: 2px solid #f0c95a;
   box-shadow: 0 0 0 3px rgba(240, 201, 90, 0.3);
+}
+
+.member-avatar-affiliate {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#12141a, #12141a) padding-box,
+    linear-gradient(135deg, #3b82f6, #2563eb) border-box;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28);
+}
+
+.member-avatar-affiliate-silver {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#12141a, #12141a) padding-box,
+    linear-gradient(135deg, #3b82f6, #e2e8f0, #2563eb) border-box;
+  box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.28);
 }
 
 .founder-profile-title {

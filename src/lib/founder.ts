@@ -54,7 +54,19 @@ export function memberInitials(name: string) {
   return `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}`.toUpperCase();
 }
 
-const PROFILE_SPOOF_KEYS = ["isFounder", "is_founder", "founder", "role", "staffRole", "staff_role", "owner"] as const;
+const PROFILE_SPOOF_KEYS = [
+  "isFounder",
+  "is_founder",
+  "founder",
+  "role",
+  "staffRole",
+  "staff_role",
+  "owner",
+  "affiliationBadge",
+  "affiliation_badge",
+  "otiBadge",
+  "oti_badge",
+] as const;
 
 export function profilePayloadHasFounderSpoof(body: unknown) {
   if (!body || typeof body !== "object") return false;

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CommunityComments } from "@/components/CommunityComments";
-import { FounderBadge } from "@/components/FounderBadge";
 import { FounderProfileTitle } from "@/components/FounderProfileTitle";
 import { MemberAvatar } from "@/components/MemberAvatar";
+import { MemberEmblem } from "@/components/MemberEmblem";
 import { MessageMemberButton } from "@/components/MessageMemberButton";
 import { getPublicMember } from "@/lib/community";
 import { FOUNDER_LOCATION } from "@/lib/founder";
@@ -54,11 +54,17 @@ export default async function CommunityMemberPage({ params }: { params: Promise<
     <div className="mx-auto max-w-4xl px-5 py-8">
       <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-white/45">Public garage</p>
       <div className="mt-3 flex items-center gap-4">
-        <MemberAvatar name={member.displayName} imageId={member.avatarImageId} founder={member.isFounder} size="lg" />
+        <MemberAvatar
+          name={member.displayName}
+          imageId={member.avatarImageId}
+          founder={member.isFounder}
+          affiliationBadge={member.affiliationBadge}
+          size="lg"
+        />
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-4xl font-extrabold">{member.displayName}</h1>
-            {member.isFounder ? <FounderBadge size="regular" /> : null}
+            <MemberEmblem isFounder={member.isFounder} affiliationBadge={member.affiliationBadge} size="regular" />
           </div>
           <p className="text-sm text-white/60">
             @{member.username}

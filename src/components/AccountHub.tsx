@@ -93,7 +93,13 @@ export function AccountHub({
       setError(data.error || "Could not save the profile.");
       return;
     }
-    if (data.profile) setProfile({ ...data.profile, isFounder: profile.isFounder });
+    if (data.profile) {
+      setProfile({
+        ...data.profile,
+        isFounder: profile.isFounder,
+        affiliationBadge: data.profile.affiliationBadge ?? profile.affiliationBadge,
+      });
+    }
     setNotice("Profile saved.");
   }
 
@@ -120,7 +126,13 @@ export function AccountHub({
           <h2 className="text-2xl font-extrabold">Profile & privacy</h2>
           <p className="mt-2 text-sm text-white/65">Profiles stay private until you opt in. Public profiles appear at /community/username.</p>
           <div className="mt-4 flex items-center gap-4">
-            <MemberAvatar name={profile.displayName} imageId={profile.avatarImageId} founder={profile.isFounder} size="lg" />
+            <MemberAvatar
+              name={profile.displayName}
+              imageId={profile.avatarImageId}
+              founder={profile.isFounder}
+              affiliationBadge={profile.affiliationBadge}
+              size="lg"
+            />
             <PhotoPicker
               label="Upload profile picture"
               onPicked={async (photos) => {

@@ -341,8 +341,8 @@ export function parseProfile(body: unknown, options: UsernameReserveOptions = {}
   const tiktok = optionalHandle(textField(record, "tiktok"));
   const youtube = optionalHandle(textField(record, "youtube"));
   const website = optionalWebsite(textField(record, "website"));
-  // Founder status is never accepted from profile updates. Extra keys such as
-  // isFounder, role, or staffRole are ignored and cannot change authorization.
+  // Founder status and affiliation badges are never accepted from profile updates.
+  // Extra keys such as isFounder, role, staffRole, or affiliationBadge are ignored.
   const avatarDataUrl = textField(record, "avatarDataUrl") || null;
   if (displayName.length < 2 || displayName.length > 80) return { ok: false, error: "Enter a display name." };
   if (!username.ok) return { ok: false, error: username.error };
@@ -798,17 +798,24 @@ export function parseSponsorshipApplication(body: unknown):
 }
 
 export function parseSponsorshipReview(body: unknown):
-  | { ok: true; status: (typeof SPONSORSHIP_STATUSES)[number] | null; adminNotes: string | null | undefined }
+  | {
+      ok: true;
+      status: (typeof SPONSORSHIP_STATUSES)[number] | null;
+      adminNotes: string | null | undefined;
+      affiliationBadge: unknown;
+      grantAffiliationBadge: boolean;
+    }
   | { ok: false; error: string } {
   const record = asRecord(body);
   if (!record) return { ok: false, error: "Update the application status or notes." };
   const statusText = textField(record, "status");
   const hasNotes = Object.prototype.hasOwnProperty.call(record, "adminNotes");
   const adminNotes = hasNotes ? textField(record, "adminNotes") || null : undefined;
+  const grantAffiliationBadge = record.grantAffiliationBadge === true || Object.prototype.hasOwnProperty.call(record, "affiliationBadge");
   if (statusText && !isSponsorshipStatus(statusText)) {
     return { ok: false, error: "Choose pending, reviewing, approved, or declined." };
   }
-  if (!statusText && adminNotes === undefined) {
+  if (!statusText && adminNotes === undefined && !grantAffiliationBadge) {
     return { ok: false, error: "Update the application status or notes." };
   }
   if (adminNotes && adminNotes.length > 2000) return { ok: false, error: "Keep internal notes under 2,000 characters." };
@@ -816,6 +823,8 @@ export function parseSponsorshipReview(body: unknown):
     ok: true,
     status: statusText ? (statusText as (typeof SPONSORSHIP_STATUSES)[number]) : null,
     adminNotes,
+    affiliationBadge: record.affiliationBadge,
+    grantAffiliationBadge,
   };
 }
 

@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AFFILIATION_ADMIN_OPTIONS, defaultAffiliationForSponsorshipTier } from "@/lib/affiliation";
 import { rsvpWhen } from "@/lib/format";
 import { SPONSORSHIP_STATUSES, SPONSORSHIP_TIERS, sponsorshipStatusLabel, sponsorshipTierLabel } from "@/lib/sponsorships";
-import type { SponsorshipApplication, SponsorshipStatus } from "@/lib/types";
+import type { AffiliationBadge, SponsorshipApplication, SponsorshipStatus } from "@/lib/types";
 
 export function AdminSponsorships() {
   const [applications, setApplications] = useState<SponsorshipApplication[]>([]);
   const [status, setStatus] = useState("");
   const [tier, setTier] = useState("");
   const [notes, setNotes] = useState<Record<number, string>>({});
+  const [badges, setBadges] = useState<Record<number, AffiliationBadge | "">>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -24,19 +26,32 @@ export function AdminSponsorships() {
     const next = data.applications ?? [];
     setApplications(next);
     setNotes(Object.fromEntries(next.map((application) => [application.id, application.adminNotes ?? ""])));
+    setBadges(
+      Object.fromEntries(
+        next.map((application) => [
+          application.id,
+          application.matchedMember?.affiliationBadge ?? application.defaultAffiliationBadge ?? defaultAffiliationForSponsorshipTier(application.tier),
+        ]),
+      ),
+    );
   }
 
   useEffect(() => {
     load().catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Could not load sponsorship applications."));
   }, []);
 
-  async function save(id: number, nextStatus: SponsorshipStatus) {
+  async function save(id: number, nextStatus: SponsorshipStatus, grantBadge = false) {
     setError("");
     setNotice("");
+    const payload: Record<string, unknown> = { status: nextStatus, adminNotes: notes[id] ?? "" };
+    if (grantBadge) {
+      payload.grantAffiliationBadge = true;
+      payload.affiliationBadge = badges[id] || null;
+    }
     const response = await fetch(`/api/admin/sponsorships/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: nextStatus, adminNotes: notes[id] ?? "" }),
+      body: JSON.stringify(payload),
     });
     const data = (await response.json()) as { applications?: SponsorshipApplication[]; error?: string };
     if (!response.ok) {
@@ -44,7 +59,7 @@ export function AdminSponsorships() {
       return;
     }
     await load();
-    setNotice("Application updated.");
+    setNotice(grantBadge ? "Application updated and website badge saved." : "Application updated.");
   }
 
   return (
@@ -121,6 +136,48 @@ export function AdminSponsorships() {
             <p className="mt-2 text-xs text-white/45">
               {application.conductAgreed ? "Code of conduct confirmed" : "Code of conduct missing"} · {rsvpWhen(application.createdAt)}
             </p>
+            {application.matchedMember ? (
+              <div className="mt-4 border border-white/10 p-3">
+                <p className="text-sm text-white/80">
+                  Matched website account: {application.matchedMember.displayName}
+                  {application.matchedMember.username ? ` · @${application.matchedMember.username}` : ""} · {application.matchedMember.email}
+                </p>
+                {application.matchedMember.isFounder ? (
+                  <p className="mt-2 text-sm text-[#fae08c]">This account is the Founder. Affiliation badges stay locked.</p>
+                ) : (
+                  <>
+                    <label className="mt-3 block">
+                      <span className="field-label">Website affiliation badge</span>
+                      <select
+                        className="field"
+                        value={badges[application.id] ?? application.defaultAffiliationBadge}
+                        onChange={(event) =>
+                          setBadges((current) => ({
+                            ...current,
+                            [application.id]: event.target.value as AffiliationBadge | "",
+                          }))
+                        }
+                      >
+                        {AFFILIATION_ADMIN_OPTIONS.map((entry) => (
+                          <option key={entry.id || "none"} value={entry.id}>
+                            {entry.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-ghost mt-3"
+                      onClick={() => save(application.id, application.status === "pending" ? "approved" : application.status, true)}
+                    >
+                      {application.status === "approved" ? "Grant website badge" : "Approve and grant website badge"}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-white/55">No matching website account yet. The applicant can create one with this email or handle.</p>
+            )}
             <label className="mt-4 block">
               <span className="field-label">Status</span>
               <select

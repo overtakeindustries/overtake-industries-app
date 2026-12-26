@@ -93,6 +93,8 @@ const spoofAttempt = {
   role: "owner",
   staffRole: "owner",
   staff_role: "owner",
+  affiliationBadge: "angel",
+  affiliation_badge: "angel",
 };
 assert.equal(profilePayloadHasFounderSpoof(spoofAttempt), true);
 assert.equal(profilePayloadHasFounderSpoof({ displayName: "Night Driver", username: "night_driver" }), false);

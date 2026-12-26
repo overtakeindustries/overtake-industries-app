@@ -1,3 +1,5 @@
+import { MemberAvatar } from "./MemberAvatar";
+import { MemberEmblem } from "./MemberEmblem";
 import { imagePath } from "@/lib/image-path";
 import type { BuildSubmission } from "@/lib/types";
 
@@ -17,11 +19,31 @@ export function SpotlightCard({ build }: { build: BuildSubmission }) {
       <div className="space-y-3 p-4">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-bright">OTI Build Spotlight</p>
         <h3 className="text-2xl font-extrabold leading-tight">{vehicle}</h3>
-        <p className="text-sm text-white/70">
-          {build.ownerName}
-          {build.instagram ? ` · @${build.instagram}` : ""}
-          {build.horsepower != null ? ` · ${build.horsepower} hp` : ""}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {build.author ? (
+            <MemberAvatar
+              name={build.author.displayName}
+              imageId={build.author.avatarImageId}
+              founder={build.author.isFounder}
+              affiliationBadge={build.author.affiliationBadge}
+              role={build.author.role}
+              size="sm"
+            />
+          ) : null}
+          <p className="text-sm text-white/70">
+            {build.ownerName}
+            {build.instagram ? ` · @${build.instagram}` : ""}
+            {build.horsepower != null ? ` · ${build.horsepower} hp` : ""}
+          </p>
+          {build.author ? (
+            <MemberEmblem
+              isFounder={build.author.isFounder}
+              role={build.author.role}
+              affiliationBadge={build.author.affiliationBadge}
+              size="compact"
+            />
+          ) : null}
+        </div>
         {build.featuredDate ? <p className="text-xs uppercase tracking-[0.12em] text-white/45">Featured {build.featuredDate}</p> : null}
         <dl className="grid gap-2 text-sm text-white/75">
           <div>

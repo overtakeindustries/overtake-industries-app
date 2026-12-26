@@ -7,11 +7,13 @@ import { deleteStoredImage, saveStoredImage } from "./image-store";
 import { isUsernameReserved, RESERVED_USERNAME_ERROR } from "./reserved-usernames";
 import { rejectIfNsfw } from "./nsfw-guard";
 import { isFounderRecord } from "./founder";
+import { normalizeAffiliationBadge } from "./affiliation";
 import { getStaffRole } from "./staff";
 import type {
   AnalyticsSettings,
   BuildSubmission,
   BuildSubmissionStatus,
+  CommunityAuthor,
   GarageLog,
   GarageVehicle,
   MediaItem,
@@ -68,6 +70,7 @@ type ProfileRow = {
   notify_products: number | string | null;
   accepts_dms: number | string | null;
   community_muted: number | string | null;
+  affiliation_badge: string | null;
   deleted_at: string | null;
 };
 
@@ -90,6 +93,7 @@ function mapProfile(row: ProfileRow): UserProfile {
     acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
     communityMuted: flag(row.community_muted),
     isFounder: false,
+    affiliationBadge: normalizeAffiliationBadge(row.affiliation_badge),
   };
 }
 
@@ -112,7 +116,7 @@ function founderForProfile(row: Pick<ProfileRow, "id" | "email">, staffRole: str
 }
 
 const PROFILE_SELECT = `SELECT id, name, email, username, display_name, bio, avatar_image_id, instagram, tiktok, youtube, website,
-  profile_public, event_reminders_opt_out, notify_products, accepts_dms, community_muted, deleted_at FROM users`;
+  profile_public, event_reminders_opt_out, notify_products, accepts_dms, community_muted, affiliation_badge, deleted_at FROM users`;
 
 export async function getUserProfile(userId: number): Promise<UserProfile | null> {
   const sql = await getDb();
@@ -448,6 +452,7 @@ export async function listPublicGarages(): Promise<PublicMemberProfile[]> {
       vehicles: await listGarageVehicles(num(row.id)),
       acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
       isFounder: founderForProfile(row, staffRoles.get(num(row.id))),
+      affiliationBadge: normalizeAffiliationBadge(row.affiliation_badge),
     });
   }
   return members;
@@ -469,6 +474,7 @@ export async function getPublicMember(username: string): Promise<PublicMemberPro
     vehicles: await listGarageVehicles(num(row.id)),
     acceptsDms: row.accepts_dms == null ? true : flag(row.accepts_dms),
     isFounder: founderForProfile(row, (await staffRolesByUserId([num(row.id)])).get(num(row.id))),
+    affiliationBadge: normalizeAffiliationBadge(row.affiliation_badge),
   };
 }
 
@@ -538,14 +544,67 @@ function mapSubmission(
     photoIds,
     createdAt: asIso(row.created_at) || row.created_at,
     updatedAt: asIso(row.updated_at) || row.updated_at,
+    author: null,
   };
+}
+
+async function submissionAuthorsByUserId(userIds: number[]) {
+  const unique = [...new Set(userIds.filter((id) => id > 0))];
+  const map = new Map<number, CommunityAuthor>();
+  if (unique.length === 0) return map;
+  const sql = await getDb();
+  const placeholders = unique.map(() => "?").join(", ");
+  const rows = await sql.all<{
+    id: number | string;
+    name: string;
+    email: string;
+    username: string | null;
+    display_name: string | null;
+    avatar_image_id: number | string | null;
+    profile_public: number | string | null;
+    affiliation_badge: string | null;
+    deleted_at: string | null;
+    staff_role: string | null;
+  }>(
+    `SELECT u.id, u.name, u.email, u.username, u.display_name, u.avatar_image_id, u.profile_public, u.affiliation_badge, u.deleted_at, s.role AS staff_role
+     FROM users u
+     LEFT JOIN staff_roles s ON s.user_id = u.id
+     WHERE u.id IN (${placeholders})`,
+    unique,
+  );
+  for (const row of rows) {
+    if (row.deleted_at) continue;
+    const profilePublic = flag(row.profile_public) && Boolean(row.username);
+    const isFounder = isFounderRecord({ email: row.email, staffRole: row.staff_role });
+    const role = isFounder ? "owner" : row.staff_role === "admin" ? "admin" : row.staff_role === "editor" ? "staff" : null;
+    map.set(num(row.id), {
+      displayName: textOrNull(row.display_name) || row.name,
+      username: profilePublic ? row.username : null,
+      profilePublic,
+      avatarImageId: profilePublic && row.avatar_image_id != null ? num(row.avatar_image_id) : null,
+      role,
+      isFounder,
+      affiliationBadge: normalizeAffiliationBadge(row.affiliation_badge),
+    });
+  }
+  return map;
+}
+
+async function withSubmissionAuthors(items: BuildSubmission[]) {
+  const authors = await submissionAuthorsByUserId(items.map((item) => item.userId ?? 0));
+  return items.map((item) => ({
+    ...item,
+    author: item.userId ? authors.get(item.userId) ?? null : null,
+  }));
 }
 
 async function loadSubmission(id: number) {
   const sql = await getDb();
   const row = await sql.one<Parameters<typeof mapSubmission>[0]>(`SELECT * FROM build_submissions WHERE id = ?`, [id]);
   if (!row) return null;
-  return mapSubmission(row, await submissionPhotos(id));
+  const mapped = mapSubmission(row, await submissionPhotos(id));
+  const [withAuthor] = await withSubmissionAuthors([mapped]);
+  return withAuthor ?? mapped;
 }
 
 export async function listApprovedSpotlights(): Promise<BuildSubmission[]> {
@@ -555,7 +614,7 @@ export async function listApprovedSpotlights(): Promise<BuildSubmission[]> {
   );
   const items: BuildSubmission[] = [];
   for (const row of rows) items.push(mapSubmission(row, await submissionPhotos(num(row.id))));
-  return items;
+  return withSubmissionAuthors(items);
 }
 
 export async function listAdminSpotlights(): Promise<BuildSubmission[]> {
@@ -565,7 +624,7 @@ export async function listAdminSpotlights(): Promise<BuildSubmission[]> {
   );
   const items: BuildSubmission[] = [];
   for (const row of rows) items.push(mapSubmission(row, await submissionPhotos(num(row.id))));
-  return items;
+  return withSubmissionAuthors(items);
 }
 
 export async function listUserSpotlights(userId: number): Promise<BuildSubmission[]> {
@@ -573,7 +632,7 @@ export async function listUserSpotlights(userId: number): Promise<BuildSubmissio
   const rows = await sql.all<Parameters<typeof mapSubmission>[0]>(`SELECT * FROM build_submissions WHERE user_id = ? ORDER BY id DESC`, [userId]);
   const items: BuildSubmission[] = [];
   for (const row of rows) items.push(mapSubmission(row, await submissionPhotos(num(row.id))));
-  return items;
+  return withSubmissionAuthors(items);
 }
 
 export async function createBuildSubmission(
@@ -860,7 +919,7 @@ export async function deleteUserAccount(userId: number, password: string) {
       `UPDATE users
        SET name = 'Deleted member', email = ?, password_hash = ?, username = NULL, display_name = NULL, bio = NULL, avatar_image_id = NULL,
            instagram = NULL, tiktok = NULL, youtube = NULL, website = NULL, profile_public = 0, event_reminders_opt_out = 1, notify_products = 0,
-           accepts_dms = 0, community_muted = 0, deleted_at = ?
+           accepts_dms = 0, community_muted = 0, affiliation_badge = NULL, deleted_at = ?
        WHERE id = ?`,
       [`deleted-${userId}@deleted.invalid`, bcrypt.hashSync(`deleted-${userId}-${Date.now()}`, 10), now(), userId],
     );

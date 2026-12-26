@@ -1030,6 +1030,7 @@ async function migrate(sql: SqlClient) {
     await sql.exec(PHASE4_TABLES_POSTGRES);
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS accepts_dms INTEGER NOT NULL DEFAULT 1`);
     await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS community_muted INTEGER NOT NULL DEFAULT 0`);
+    await sql.exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS affiliation_badge TEXT`);
     await sql.exec(PHASE5_TABLES_POSTGRES);
     await sql.exec(SPONSORSHIP_TABLES_POSTGRES);
     await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
@@ -1077,6 +1078,7 @@ async function migrate(sql: SqlClient) {
   await sql.exec(PHASE4_TABLES_SQLITE);
   await sqliteAddColumn(sql, "users", "accepts_dms", "INTEGER NOT NULL DEFAULT 1");
   await sqliteAddColumn(sql, "users", "community_muted", "INTEGER NOT NULL DEFAULT 0");
+  await sqliteAddColumn(sql, "users", "affiliation_badge", "TEXT");
   await sql.exec(PHASE5_TABLES_SQLITE);
   await sql.exec(SPONSORSHIP_TABLES_SQLITE);
   await sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
